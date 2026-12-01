@@ -11,8 +11,7 @@
 # Trois captures par job (lot), 45 au plus : chaque lot a ses 50 annotations.
 # Tour complet de l'app : tests/ecrans-tour.txt.
 #
-# 4.4.86 (25/11/2026) : Parametres, Donnees (Mon profil) ; fenetre Mes
-# abonnements (Mes comptes) ; onglet Mois de Mes comptes.
-js:openSettings('donnees')
-js:dashVoirAbos()
-fin-month
+# 4.4.87 (01/12/2026) : PEA, Versements (versement prevu tous les mois) ;
+# sa fenetre, case Tous les mois cochee.
+dep
+js:openDepPrevu(1)
