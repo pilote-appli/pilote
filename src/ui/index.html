@@ -6307,6 +6307,7 @@ html.verre .toast-stack .toast {
       La Stratégie s'en sert pour son budget prévisionnel.</div>
     <div class="fg"><label>Date d'arrivée prévue (dans un mois au plus)</label><input id="dp-date" type="date"></div>
     <div class="fg"><label>Montant (€)</label><input id="dp-amt" type="number" step="0.01" min="0" placeholder="500"></div>
+    <label class="sv-check"><input type="checkbox" id="dp-mensuel"> Tous les mois (une fois arrivé, le suivant est prévu le mois d'après)</label>
     <div class="fg"><label>Note</label><input id="dp-note" placeholder="virement du compte courant…"></div>
     <div class="mact">
       <button class="btn btn-ghost" onclick="closeOv('ov-depp')">Annuler</button>
@@ -9954,6 +9955,20 @@ function depPrevuMax() {
   d.setDate(Math.min(j, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
+/* Un mensuel dit arrivé en avance peut avoir son suivant à plus d'un mois :
+   sa date reste acceptée quand on le modifie. */
+function depPrevuLimite(d) {
+  const m = depPrevuMax();
+  return d && d.date > m ? d.date : m;
+}
+/* Versement mensuel : la même date le mois suivant. `jour` est le jour choisi
+   au départ : un 31 passe au 28 février, puis revient au 31 mars. */
+function depMoisSuivant(iso, jour) {
+  const d = new Date(iso + "T00:00:00");
+  const s = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+  s.setDate(Math.min(jour || d.getDate(), new Date(s.getFullYear(), s.getMonth() + 1, 0).getDate()));
+  return s.getFullYear() + "-" + String(s.getMonth() + 1).padStart(2, "0") + "-" + String(s.getDate()).padStart(2, "0");
+}
 function depDateFr(iso) {
   return new Date(iso + "T00:00:00").toLocaleDateString("fr-FR", {day: "2-digit", month: "2-digit", year: "numeric"});
 }
@@ -9970,7 +9985,8 @@ function renderDepPrevus() {
       const quand = j > 1 ? "dans " + j + " jours" : j === 1 ? "demain" : j === 0 ? "aujourd'hui"
         : "prévu il y a " + (-j) + " jour" + (j < -1 ? "s" : "") + " : arrivé ?";
       return `<div class="dep-prev${j < 0 ? " retard" : ""}">
-        <i class="ph ph-clock"></i><b>${eur(d.amount)}</b><span>le ${depDateFr(d.date)}</span>
+        <i class="ph ph-${d.mensuel ? "repeat" : "clock"}"></i><b>${eur(d.amount)}</b><span>le ${depDateFr(d.date)}</span>
+        ${d.mensuel ? `<span class="m-tag">chaque mois</span>` : ""}
         <span class="pac-dim">${quand}${d.note ? " · " + escHtml(d.note) : ""}</span>
         <span style="flex:1"></span>
         <button class="btn btn-sm btn-ghost" onclick="depPrevuArrive(${d.id})"><i class="ph ph-check"></i> Arrivé</button>
@@ -9982,10 +9998,11 @@ function renderDepPrevus() {
 function openDepPrevu(id) {
   const d = id != null ? (S.depotsPrevus || []).find(x => x.id === id) : null;
   const inp = document.getElementById("dp-date");
-  inp.max = depPrevuMax();
+  inp.max = depPrevuLimite(d);
   inp.value = d ? d.date : todayISO();
   document.getElementById("dp-amt").value  = d ? d.amount : "";
   document.getElementById("dp-note").value = d ? (d.note || "") : "";
+  document.getElementById("dp-mensuel").checked = !!(d && d.mensuel);
   document.getElementById("depp-t").textContent = d ? "Modifier le versement prévu" : "Prévoir un versement";
   document.getElementById("dp-save").onclick = () => saveDepPrevu(d ? d.id : null);
   document.getElementById("ov-depp").classList.add("open");
@@ -9995,16 +10012,23 @@ function saveDepPrevu(id) {
   const date   = document.getElementById("dp-date").value;
   const amount = parseFloat(document.getElementById("dp-amt").value);
   const note   = document.getElementById("dp-note").value.trim();
+  const mensuel = document.getElementById("dp-mensuel").checked;
   if (!date || isNaN(amount) || amount <= 0) { showToastModern("Date et montant requis", "warn"); return; }
-  if (date > depPrevuMax()) { showToastModern("Un mois de différé au plus : le " + depDateFr(depPrevuMax()) + " au plus tard", "warn"); return; }
+  const lim = depPrevuLimite(id != null ? (S.depotsPrevus || []).find(x => x.id === id) : null);
+  if (date > lim) { showToastModern("Un mois de différé au plus : le " + depDateFr(lim) + " au plus tard", "warn"); return; }
   pushUndo();
   S.depotsPrevus = S.depotsPrevus || [];
+  // Mensuel : on garde le jour choisi (jour), pas seulement la date
+  const rec = mensuel ? {mensuel: true, jour: Number(date.slice(8, 10))} : {};
   if (id != null) {
     const i = S.depotsPrevus.findIndex(x => x.id === id);
-    if (i >= 0) S.depotsPrevus[i] = {...S.depotsPrevus[i], date, amount, note};
+    if (i >= 0) {
+      const {mensuel: _m, jour: _j, ...ancien} = S.depotsPrevus[i];
+      S.depotsPrevus[i] = {...ancien, date, amount, note, ...rec};
+    }
   } else {
     if (!NID.depp) NID.depp = 1;
-    S.depotsPrevus.push({id: NID.depp++, date, amount, note});
+    S.depotsPrevus.push({id: NID.depp++, date, amount, note, ...rec});
   }
   persist(); closeOv("ov-depp"); renderDepPrevus();
   if (typeof pacRender === "function") pacRender();
@@ -10032,9 +10056,12 @@ function depPrevuArrive(id) {
     const {date, amount, note} = v;
     pushUndo();
     S.depots.push({id: NID.dep++, date, amount, note});
-    S.depotsPrevus = (S.depotsPrevus || []).filter(x => x.id !== id);
+    // Mensuel : le prévu passe au mois suivant au lieu de disparaître
+    if (d.mensuel) d.date = depMoisSuivant(d.date, d.jour);
+    else S.depotsPrevus = (S.depotsPrevus || []).filter(x => x.id !== id);
     persist(); closeOv("ov-dep"); renderDepots(); renderMetrics(); renderPeaInfo();
     if (typeof pacRender === "function") pacRender();
+    if (d.mensuel) showToastModern("Versement enregistré. Le prochain est prévu le " + depDateFr(d.date), "ok");
   };
 }
 

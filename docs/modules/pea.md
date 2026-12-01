@@ -397,6 +397,14 @@ Fonctions `so*`, bloc juste après Prochain achat.
   Date au plus un mois après aujourd'hui (`depPrevuMax`), refusée au-delà. Une date
   passée reste affichée (« arrivé ? ») jusqu'à « Arrivé » : `ov-dep` pré-rempli,
   le dépôt rejoint `S.depots` seulement à l'enregistrement, et le prévu disparaît.
+* **Versement mensuel** (01/12/2026) : case « Tous les mois » de la fenêtre,
+  `{mensuel: true, jour}` sur l'entrée de `S.depotsPrevus`. Une seule entrée, la
+  prochaine échéance : budget prévisionnel, tuile et Agenda ne comptent donc qu'un
+  versement. À « Arrivé », le dépôt est enregistré et l'entrée passe au mois suivant
+  (`depMoisSuivant`, le `jour` choisi : un 31 donne le 28 février puis le 31 mars)
+  au lieu de disparaître. Aucun dépôt n'est jamais créé tout seul : un virement peut
+  manquer. Dit arrivé en avance, le suivant peut tomber à plus d'un mois ; sa date
+  reste acceptée quand on le modifie (`depPrevuLimite`). La croix arrête la série.
 * **Mois d'achat** : en Prévisionnel, celui du dernier versement prévu
   (`pacMoisAchat`). S'il tombe le mois prochain, son ordre gratuit est disponible :
   `pacGratuitEtat` le dit et grise la case (elle règle le mois en cours).
