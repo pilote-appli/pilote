@@ -13,5 +13,7 @@
 #
 # 4.4.87 (01/12/2026) : PEA, Versements (versement prevu tous les mois) ;
 # sa fenetre, case Tous les mois cochee.
+# (relance du test le 01/12 : un push sans fichier change ne lance rien,
+# a cause de paths-ignore ; les captures Mac n'avaient pas trouve de Mac libre)
 dep
 js:openDepPrevu(1)
