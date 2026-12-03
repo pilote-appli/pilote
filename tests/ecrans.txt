@@ -11,9 +11,8 @@
 # Trois captures par job (lot), 45 au plus : chaque lot a ses 50 annotations.
 # Tour complet de l'app : tests/ecrans-tour.txt.
 #
-# 4.4.87 (01/12/2026) : PEA, Versements (versement prevu tous les mois) ;
-# sa fenetre, case Tous les mois cochee.
-# (relance du test le 01/12 : un push sans fichier change ne lance rien,
-# a cause de paths-ignore ; les captures Mac n'avaient pas trouve de Mac libre)
-dep
-js:openDepPrevu(1)
+# 4.4.88 (03/12/2026) : Pret, onglet PEA (PRU frais compris) et vue
+# d'ensemble (gains nets inchanges) ; fenetre d'import des releves du PEA.
+pr-pea
+pr-overview
+js:ctoOuvrirImport()

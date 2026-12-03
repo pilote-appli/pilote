@@ -6151,7 +6151,7 @@ html.verre .toast-stack .toast {
       <div class="tw"><table><thead><tr><th style="text-align:left">Titre</th><th style="text-align:left">ISIN</th><th style="text-align:left">Cotation suivie</th><th>Dernier prix payé</th><th>Cours actuel</th></tr></thead>
         <tbody id="cto-imp-titres"></tbody></table></div>
       <h3 class="cto-imp-h">Opérations</h3>
-      <div class="tw cto-imp-ops"><table><thead><tr><th style="text-align:left">Date</th><th style="text-align:left">Opération</th><th style="text-align:left">Titre</th><th>Quantité</th><th>Prix</th><th>Frais</th><th>Montant</th><th style="text-align:left">État</th></tr></thead>
+      <div class="tw cto-imp-ops"><table><thead><tr><th style="text-align:left">Date</th><th style="text-align:left">Opération</th><th style="text-align:left">Titre</th><th>Quantité</th><th>Prix</th><th>Frais</th><th>Montant</th><th style="text-align:left">État</th><th id="cto-imp-pret-th" style="display:none" title="Payé avec l'argent du prêt : l'ordre compte aussi dans l'onglet PEA du prêt"><label class="pr-check"><input type="checkbox" id="cto-imp-pret-tout" onchange="ctoImportPretTout(this.checked)"> Prêt</label></th></tr></thead>
         <tbody id="cto-imp-ops"></tbody></table></div>
     </div>
     <div class="mact">
@@ -22459,7 +22459,9 @@ function prOverview() {
     e.debite  += prN(a.montant);
     e.qteA    += prN(a.quantite);
     e.investA += prN(a.quantite) * prN(a.cours_achat);
-    e.ev.push({ date: String(a.date || ""), achat: true, q: prN(a.quantite), c: prN(a.quantite) * prN(a.cours_achat) });
+    // Coût = ce que le prêt a débité, frais d'ordre compris, comme le PRU du PEA
+    // (computePos) : les frais sont aussi de l'argent du prêt (demande d'Arthur, 03/12/2026)
+    e.ev.push({ date: String(a.date || ""), achat: true, q: prN(a.quantite), c: prN(a.montant) });
   }
   for (const v of ordres.ventes) {
     const e = slot((v.ticker || "").toUpperCase() || "—");
@@ -22542,7 +22544,9 @@ function prOverview() {
   const capital_attente = versements + pea_credite - pea_debite - av_depose - liv_net - remb_total - frais_banque;
   const frais_total     = frais_banque + pea_frais + av_frais;
   const valeur_portefeuille = (pea_valeur != null ? pea_valeur : 0) + av_valeur + liv.valeur;
-  const benefice_net    = (pea_pv != null ? pea_pv : 0) + pea_realise + av_interets + liv.interets_total - frais_total;
+  // Les frais d'ordre du PEA sont déjà dans le PRU, donc dans pea_pv et pea_realise :
+  // ne les retirer qu'une fois (frais_total les garde pour « Frais payés à ce jour »)
+  const benefice_net    = (pea_pv != null ? pea_pv : 0) + pea_realise + av_interets + liv.interets_total - frais_banque - av_frais;
   const mensualite      = prN(PR.pret.mensualite);
 
   return {
@@ -27216,6 +27220,13 @@ function ctoImportRender() {
     : (o.type === "Versement" || o.type === "Retrait") && _estCto() ? "ignoré (CTO)"
     : o.deja ? "déjà dans Pilote"
     : o.alerte ? `<span class="cto-ecart" title="${escHtml(o.alerte)}"><i class="ph ph-warning"></i> ${escHtml(o.alerte)}</span>` : "nouvelle";
+  // Colonne « Prêt » : PEA d'un utilisateur qui a réglé son prêt, comme la case
+  // des fenêtres d'ordre (_pretParametre) ; absente pour tous les autres
+  const avecPret = _ctoImpPret();
+  const pretCochable = o => ctoImportAEnregistrer(o) && (o.type === "Achat" || o.type === "Vente");
+  document.getElementById("cto-imp-pret-th").style.display = avecPret ? "" : "none";
+  const cochables = I.ops.filter(pretCochable);
+  document.getElementById("cto-imp-pret-tout").checked = avecPret && cochables.length > 0 && cochables.every(o => o.pret);
   document.getElementById("cto-imp-ops").innerHTML = I.ops.slice().reverse().map(o => `<tr class="${ctoImportAEnregistrer(o) ? "" : "cto-dup"}">
       <td style="text-align:left;font-family:var(--mono);font-size:11px">${escHtml(o.date)}</td>
       <td style="text-align:left">${LIB[o.type] || o.type}${ORIG[o.origine] ? " · " + ORIG[o.origine] : ""}</td>
@@ -27225,7 +27236,19 @@ function ctoImportRender() {
       <td${o.taxe ? ` title="dont ${eur(o.taxe)} de taxe sur les transactions financières"` : ""}>${o.frais || o.taxe ? eur((o.frais || 0) + (o.taxe || 0)) : "—"}</td>
       <td>${o.montant ? eur(o.montant) : "—"}</td>
       <td style="text-align:left">${etat(o)}</td>
+      ${avecPret ? `<td>${pretCochable(o) ? `<input type="checkbox" data-i="${I.ops.indexOf(o)}"${o.pret ? " checked" : ""} onchange="ctoImportPret(+this.dataset.i, this.checked)" aria-label="Payé avec l'argent du prêt">` : ""}</td>` : ""}
     </tr>`).join("");
+}
+function _ctoImpPret() { return !_estCto() && _pretParametre(); }
+function ctoImportPret(i, v) {
+  const o = _ctoImp && _ctoImp.ops[i];
+  if (o) o.pret = v;
+  ctoImportRender();
+}
+function ctoImportPretTout(v) {
+  if (!_ctoImp) return;
+  _ctoImp.ops.forEach(o => { if (ctoImportAEnregistrer(o) && (o.type === "Achat" || o.type === "Vente")) o.pret = v; });
+  ctoImportRender();
 }
 function ctoImportTicker(isin, v) {
   const t = _ctoImp && _ctoImp.titres[isin];
@@ -27242,6 +27265,20 @@ function ctoImportValider() {
   const isins = nouvelles.flatMap(o => o.type === "Division" ? [o.isinAvant, o.isin] : ["Achat", "Vente", "Dividende"].includes(o.type) ? [_ctoImpCle(o)] : []);
   const sansTicker = [...new Set(isins.filter(i => !I.titres[i] || !I.titres[i].ticker).map(i => (I.titres[i] || {}).nom || i))];
   if (sansTicker.length) { showToastModern("Choisis la cotation de : " + sansTicker.join(", "), "warn"); return; }
+  // Ventes cochées « prêt » : pas plus de parts que le prêt n'en détient, achats
+  // cochés de ce même import compris (même règle que prVentePretOk)
+  const avecPret = _ctoImpPret();
+  if (avecPret && nouvelles.some(o => o.pret && o.type === "Vente")) {
+    const po = prPeaOrdres(), parts = {};
+    po.achats.forEach(a => { parts[a.ticker] = (parts[a.ticker] || 0) + prN(a.quantite); });
+    po.ventes.forEach(v => { parts[v.ticker] = (parts[v.ticker] || 0) - prN(v.quantite); });
+    nouvelles.filter(o => o.pret && (o.type === "Achat" || o.type === "Vente")).forEach(o => {
+      const t = prYahoo(I.titres[_ctoImpCle(o)].ticker);
+      parts[t] = (parts[t] || 0) + (o.type === "Achat" ? o.qty : -o.qty);
+    });
+    const trop = Object.keys(parts).filter(t => parts[t] < -0.00001);
+    if (trop.length) { showToastModern("Vente cochée « prêt » au-delà des parts achetées avec le prêt : " + trop.join(", "), "err"); return; }
+  }
   pushUndo();
   const posDe = isin => {
     const t = I.titres[isin];
@@ -27297,6 +27334,7 @@ function ctoImportValider() {
       if (o.taxe) tx.taxe = o.taxe;
       if (o.origine && o.origine !== "ordre") tx.origine = o.origine;
       if (o.trId) tx.trId = o.trId;
+      if (avecPret && o.pret) tx.pret = true;   // l'ordre entier ; une part se règle ensuite au crayon
       S.transactions.push(tx);
       txDe.set(o, tx);
     }

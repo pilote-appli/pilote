@@ -5,7 +5,7 @@
 ; ============================================================
 
 #define AppName       "Pilote"
-#define AppVersion    "4.4.87"
+#define AppVersion    "4.4.88"
 #define AppPublisher  "Arthur"
 #define AppExeName    "Pilote.exe"
 

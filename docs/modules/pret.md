@@ -144,6 +144,16 @@ absente pour un dividende). `prPeaOrdres()` lit ces transactions et les converti
 modification, un décochage, une suppression ou le bouton Retour se voient partout.
 
 * Les ordres non cochés n'entrent jamais dans les calculs du prêt.
+* **PRU frais compris** (03/12/2026, demande d'Arthur) : le coût d'un achat est ce
+  que le prêt a débité (`montant`, frais d'ordre compris), comme le PRU du PEA
+  (`computePos`) : les frais sont aussi de l'argent du prêt. Avant, PRU, investi et
+  plus-value latente étaient calculés sur parts × cours, et la plus-value de chaque
+  ligne paraissait plus forte qu'en réalité. Les frais d'ordre étant dans
+  `pea_pv` et `pea_realise`, `benefice_net` ne retire plus que `frais_banque` et
+  `av_frais` (son total ne change pas) ; `frais_total` les garde pour « Frais payés
+  à ce jour ». Le PRU du prêt peut encore différer de celui du PEA : il ne compte
+  que les ordres cochés, et la part du prêt d'un ordre payé en partie.
+* Import des relevés : colonne « Prêt » dans l'aperçu (`docs/import-releves.md`).
 * **Ordre payé en partie avec le prêt** (08/10/2026) : sous la case, « dont … €
   pris sur le prêt » (« rendus au prêt » pour une vente), champs `f-pret-mt` /
   `t-pret-mt`, enregistré dans `pretMontant`. Vide ou égal à l'ordre : l'ordre
