@@ -454,6 +454,15 @@ Yahoo (`_vers_eur`, cache par devise et date le temps d'une lecture).
   même montant pour un dividende ou un versement.
 * Une ligne déjà suivie sous le ticker résolu (sans ISIN) est « déjà suivie » :
   sa cotation ne change pas.
+* **Colonne « Prêt »** (03/12/2026, demande d'Arthur) : une case par achat ou
+  vente nouveaux, et « tout » dans l'en-tête ; un ordre coché est enregistré avec
+  `pret: true`, comme la case « Payé avec l'argent du prêt » des fenêtres d'ordre
+  (`docs/modules/pret.md`). L'ordre entier : une part se règle ensuite au crayon.
+  Seulement dans le PEA et chez qui a réglé son prêt (`_ctoImpPret` =
+  `!_estCto() && _pretParametre()`, même règle que la case des fenêtres
+  d'ordre) : absente pour tous les autres, et `ctoImportValider` ne pose rien sans
+  elle. Vente cochée au-delà des parts du prêt (achats cochés du même import
+  compris) : import refusé, comme `prVentePretOk`.
 * Vérifié le 12/10/2026 sur une copie de ses données (banc d'essai) : PEA, 5 PDF
   Fortuneo fabriqués (achat de 2 titres, taxe, dividende, liquidités, et l'achat
   Saint-Gobain du 10/03/2025 qu'il avait saisi à la main) → 2 ordres frais et
