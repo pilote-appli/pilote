@@ -15160,7 +15160,6 @@ const PAC_DEFAUT = {
   cibles: [],
   seuilGratuit: 0,     // € : le 1er ordre du mois jusqu'à ce montant est gratuit (0 = jamais)
   taux: 0.5,           // % de courtage, sans minimum (= PAC_TAUX_MAX)
-  marge: 0.2,          // % : prix limite = dernier cours × (1 + marge)
   gratuitForce: null,  // {mois: "AAAA-MM", utilise, vu} : la case touchée à la main
 };
 const PAC_TAUX_MAX = 0.5;   // % : plafond légal du courtage d'un PEA pour un ordre en ligne
@@ -15446,10 +15445,11 @@ function pacFrais(lignes, parts, o) {
 
 /* Le plan d'achat : étapes 1 à 8 du cahier des charges, à la lettre.
    lignes : [{key, label, q (parts détenues), p (dernier cours), t (cible, fraction)}]
-   o      : {budget (€), marge, taux (fractions), seuil (€), gratuitUtilise} */
+   o      : {budget (€), taux (fractions), seuil (€), gratuitUtilise}
+   Prix de chaque ordre : le dernier cours, sans marge (demande d'Arthur, 07/12/2026). */
 function pacCalcul(lignes, o) {
   const B = Math.max(0, o.budget || 0);
-  const L = lignes.map(l => ({...l, v: l.q * l.p, pl: pacR3(l.p * (1 + o.marge))}));
+  const L = lignes.map(l => ({...l, v: l.q * l.p, pl: pacR3(l.p)}));
   const V = L.reduce((s, l) => s + l.v, 0);
   // 2. Montant visé
   L.forEach(l => { l.a = l.t * (V + B) - l.v; });
@@ -15459,7 +15459,7 @@ function pacCalcul(lignes, o) {
     const ecarts = L.reduce((s, l) => s + (l.a > 0 ? l.a : 0), 0);
     L.forEach(l => { l.a = (l.a > 0 && ecarts > 0) ? B * l.a / ecarts : 0; });
   }
-  // 4. Parts entières au prix limite
+  // 4. Parts entières au prix (dernier cours)
   const parts = {};
   L.forEach(l => { parts[l.key] = l.a > 0 ? Math.floor(l.a / l.pl + PAC_EPS) : 0; });
   const reste = l => l.a - parts[l.key] * l.pl;
@@ -15531,7 +15531,7 @@ function testsProchainAchat() {
   const noms = ["WPEA", "PEMS", "PNAS"];
   const bilan = CAS.map(c => {
     const r = pacCalcul(noms.map((k, i) => ({ key: k, label: k, q: c.q[i], p: P[k], t: T[k] })),
-      { budget: c.B, marge: 0, seuil: 500, taux: 0.0035, gratuitUtilise: !!c.gratuitUtilise });
+      { budget: c.B, seuil: 500, taux: 0.0035, gratuitUtilise: !!c.gratuitUtilise });
     const ecarts = [];
     const obtenu = r.ordres.map(od => [od.label, od.n, pacR2(od.montant), od.gratuit ? null : pacR2(od.frais), od.scinde]);
     if (obtenu.length !== c.ordres.length) ecarts.push(c.ordres.length + " ordres attendus, " + obtenu.length + " obtenus");
@@ -15568,7 +15568,6 @@ function pacCfg() {
     cibles: Array.isArray(c.cibles) ? c.cibles : PAC_DEFAUT.cibles.map(x => ({...x})),
     seuilGratuit: tarif ? (Number(tarif.gratuit) || 0) : num(c.seuilGratuit, PAC_DEFAUT.seuilGratuit),
     taux:         num(c.taux,         PAC_DEFAUT.taux),
-    marge:        num(c.marge,        PAC_DEFAUT.marge),
     gratuitForce: c.gratuitForce || null,
     budgetMode:   c.budgetMode === "reel" ? "reel" : "prev",
     courtier:     cpt ? (cpt.courtier || COURTIER_PERSO) : (c.courtier || ""),
@@ -15698,7 +15697,7 @@ function pacPlanCourant(opts) {
   const tauxPct = Math.min(cfg.taux, PAC_TAUX_MAX);
   const plan = pacCalcul(cfg.cibles.map((c, i) => ({
     key: c.ticker, label: pacLabel(c), q: qte(c.ticker), p: cours[i].p, t: c.pct / 100,
-  })), { budget, marge: cfg.marge / 100, seuil: cfg.seuilGratuit, taux: tauxPct / 100,
+  })), { budget, seuil: cfg.seuilGratuit, taux: tauxPct / 100,
          tarif: cfg.tarif, pea: !_estCto(),
          gratuitUtilise: opts.gratuitUtilise != null ? opts.gratuitUtilise : g.utilise });
 
@@ -15798,7 +15797,7 @@ function pacRender() {
     : "";
   res.innerHTML = (r.alertes.length ? `<div class="pac-alerts">${r.alertes.map(a => alerte(a[0], a[1])).join("")}</div>` : "")
     + `<div class="tw"><table>
-      <thead><tr><th style="text-align:left">N°</th><th style="text-align:left">ETF</th><th>Parts</th><th>Prix limite</th>
+      <thead><tr><th style="text-align:left">N°</th><th style="text-align:left">ETF</th><th>Parts</th><th>Prix</th>
         <th>Montant</th><th>Frais</th><th>Poids actuel → après</th><th>Cible</th><th title="Écart à la cible après achat">Écart après (pts)</th><th></th></tr></thead>
       <tbody>${rows.join("")}</tbody></table></div>
     <div class="pac-tot">
@@ -15840,8 +15839,6 @@ function pacRenderCfg() {
   const el = document.getElementById("pac-cfg");
   if (!el) return;
   const cfg = pacCfg();
-  const champ = (id, lbl, val, pas) => `<div class="fg"><label>${lbl}</label>
-    <input type="number" step="${pas}" min="0" value="${val}" onchange="pacSetParam('${id}', this)"></div>`;
   el.innerHTML = `<div class="tw"><table>
       <thead><tr><th style="text-align:left">Ticker</th><th style="text-align:left">Libellé</th><th>Cible (%)</th><th></th></tr></thead>
       <tbody>${cfg.cibles.map((c, i) => `<tr>
@@ -15854,10 +15851,7 @@ function pacRenderCfg() {
       <button class="btn btn-sm btn-ghost" onclick="pacAddCible()"><i class="ph ph-plus"></i> Ajouter une ligne</button>
       <span class="pac-dim">Total des cibles : <b id="pac-cfg-somme"></b></span>
     </div>
-    ${pacCourtierHtml(cfg)}
-    <div class="fg-row">
-      ${champ("marge", "Marge du prix limite (%)", cfg.marge, "0.1")}
-    </div>`;
+    ${pacCourtierHtml(cfg)}`;
   pacMajSomme();
 }
 
@@ -16017,7 +16011,7 @@ function pacDelCible(i) {
 async function pacCopier() {
   const r = _pacDernier;
   if (!r || r.bloque || !r.plan.ordres.length) { showToastModern("Aucun ordre à copier", "warn"); return; }
-  const txt = r.plan.ordres.map((od, i) => (i + 1) + ". " + od.label + " : " + od.n + " parts, prix limite "
+  const txt = r.plan.ordres.map((od, i) => (i + 1) + ". " + od.label + " : " + od.n + " parts, prix "
     + pacPrix(od.pl).replace(" ", " ") + (od.gratuit ? " (ordre gratuit, à passer en premier)" : "")).join("\n");
   try {
     await navigator.clipboard.writeText(txt);
@@ -16060,7 +16054,7 @@ function pacSaisir(i) {
    les frais et la répartition après achat, sans rien proposer. Les scénarios
    s'enregistrent et se comparent entre eux et au plan de Prochain achat.
    Un bac à sable : rien n'est jamais saisi dans le PEA.
-   Tarif, seuil de l'ordre gratuit, marge du prix limite et cibles sont ceux
+   Tarif, seuil de l'ordre gratuit et cibles sont ceux
    de Prochain achat (pacCfg), lus au même endroit : un même ordre a partout
    les mêmes frais. soCalcul ne lit ni l'écran ni S : testsSimulateurOrdres()
    le vérifie, et vérifie qu'il redonne au centime les six cas de Prochain achat.
@@ -16131,7 +16125,7 @@ function testsSimulateurOrdres() {
   [[[127, 0, 0], 500], [[138, 36, 20], 500], [[683, 144, 98], 500], [[683, 144, 200], 500],
    [[138, 36, 20], 500, true], [[138, 36, 20], 1000]].forEach(([q, B, gu], i) => {
     const p = pacCalcul(noms.map((k, j) => ({ key: k, label: k, q: q[j], p: P[k], t: T[k] })),
-      { budget: B, marge: 0, seuil: 500, taux: 0.0035, gratuitUtilise: !!gu });
+      { budget: B, seuil: 500, taux: 0.0035, gratuitUtilise: !!gu });
     const s = soCalcul(p.ordres.map(x => ({ key: x.key, label: x.label, n: x.n, pl: x.pl })), opt({ budget: B, gratuitUtilise: !!gu }));
     verif("T" + (i + 1) + " Plan de Prochain achat repris à la main",
       [s.frais, s.debite, s.reste, s.ordres.map(x => x.gratuit)],
@@ -16144,7 +16138,7 @@ function testsSimulateurOrdres() {
 /* ── Données ── */
 function soTarif() {
   const cfg = pacCfg();
-  return { cfg, taux: Math.min(cfg.taux, PAC_TAUX_MAX) / 100, seuil: cfg.seuilGratuit, marge: cfg.marge / 100,
+  return { cfg, taux: Math.min(cfg.taux, PAC_TAUX_MAX) / 100, seuil: cfg.seuilGratuit,
            tarif: cfg.tarif, pea: !_estCto() };
 }
 /* Parts fractionnées : seulement sur le CTO d'un courtier qui les permet
@@ -16166,8 +16160,8 @@ function soCours(tk) {
   const p = S.positions.find(x => x.ticker === tk);
   return (p && p.cours > 0) ? p.cours : null;
 }
-/* Prix limite par défaut : celui de Prochain achat (dernier cours + marge). */
-function soPrixAuto(tk, marge) { const c = soCours(tk); return c ? pacR3(c * (1 + marge)) : null; }
+/* Prix par défaut : celui de Prochain achat (le dernier cours). */
+function soPrixAuto(tk) { const c = soCours(tk); return c ? pacR3(c) : null; }
 
 /* Ce qu'on peut acheter : lignes cibles, positions détenues, wishlist du PEA. */
 function soTitres() {
@@ -16202,7 +16196,7 @@ function soRepartition(ordres, cfg) {
 function soEvaluer(lignes, budget) {
   const t = soTarif();
   const ordres = lignes.map(l => {
-    const pl = l.prix > 0 ? pacR3(l.prix) : soPrixAuto(l.ticker, t.marge);
+    const pl = l.prix > 0 ? pacR3(l.prix) : soPrixAuto(l.ticker);
     return { key: l.ticker || "", label: soLabel(l.ticker), n: soParts(l, pl, soFractions()), pl: pl || 0, sansPrix: !!l.ticker && !pl };
   });
   const r = soCalcul(ordres, { budget: budget != null ? budget : soBudget(), taux: t.taux, seuil: t.seuil,
@@ -16327,7 +16321,7 @@ function soSetTicker(i, v) { _soEd.lignes[i].ticker = v; _soEd.lignes[i].prix = 
 function soSetMode(i, m) {
   const l = _soEd.lignes[i];
   if (!l || l.mode === m) return;
-  const pl = l.prix > 0 ? pacR3(l.prix) : soPrixAuto(l.ticker, soTarif().marge);
+  const pl = l.prix > 0 ? pacR3(l.prix) : soPrixAuto(l.ticker);
   const n = soParts(l, pl, soFractions());
   l.mode = m;
   l.val = n > 0 ? (m === "eur" ? pacR2(n * pl) : n) : "";
@@ -16448,10 +16442,10 @@ function soRenderEd() {
   const fleche = (i, d, ico, lbl) => `<button class="m-iconbtn" title="${lbl}" aria-label="${lbl}" onclick="soDeplacer(${i}, ${d})"${(i + d < 0 || i + d >= n) ? " disabled" : ""}><i class="ph ph-${ico}"></i></button>`;
   el.innerHTML = `<div class="tw"><table class="so-table">
     <thead><tr><th style="text-align:left">N°</th><th style="text-align:left">Titre</th><th style="text-align:left">Saisie</th>
-      <th>Quantité</th><th title="Vide : dernier cours + marge de Prochain achat">Prix limite</th>
+      <th>Quantité</th><th title="Vide : le dernier cours">Prix</th>
       <th>Parts</th><th>Montant</th><th>Frais</th><th></th></tr></thead>
     <tbody>${_soEd.lignes.map((l, i) => {
-      const auto = soPrixAuto(l.ticker, t.marge);
+      const auto = soPrixAuto(l.ticker);
       const eur = l.mode === "eur";
       return `<tr>
         <td style="text-align:left">${i + 1}</td>
@@ -16461,7 +16455,7 @@ function soRenderEd() {
         + `<button type="button" aria-pressed="${eur}" onclick="soSetMode(${i}, 'eur')">€</button></span></td>
         <td><input id="so-val-${i}" type="number" min="0" step="${eur ? "0.01" : "1"}" value="${escHtml(String(l.val ?? ""))}"
           placeholder="${eur ? "montant" : "parts"}" aria-label="${eur ? "Montant en euros" : "Nombre de parts"}, ordre ${i + 1}" oninput="soSetVal(${i}, this.value)"></td>
-        <td><input type="number" min="0" step="0.001" value="${l.prix > 0 ? l.prix : ""}" aria-label="Prix limite, ordre ${i + 1}"
+        <td><input type="number" min="0" step="0.001" value="${l.prix > 0 ? l.prix : ""}" aria-label="Prix, ordre ${i + 1}"
           placeholder="${auto ? auto.toLocaleString("fr-FR", {minimumFractionDigits: 3, maximumFractionDigits: 3}) : "à saisir"}" oninput="soSetPrix(${i}, this.value)"></td>
         <td id="so-n-${i}"></td><td id="so-m-${i}"></td><td id="so-f-${i}"></td>
         <td class="so-acts">${fleche(i, -1, "arrow-up", "Passer cet ordre plus tôt")}${fleche(i, 1, "arrow-down", "Passer cet ordre plus tard")}`
@@ -16471,7 +16465,7 @@ function soRenderEd() {
     <div class="so-sous">
       <button class="btn btn-sm btn-ghost" onclick="soAjouter()"><i class="ph ph-plus"></i> Ajouter un ordre</button>
       <span class="pac-dim">Les ordres se passent dans cet ordre : le premier de ${pacEur(t.seuil)} ou moins est le gratuit du mois.
-        Prix limite vide : dernier cours + ${pacPct(t.cfg.marge)} %, comme Prochain achat.</span>
+        Prix vide : le dernier cours, comme Prochain achat.</span>
     </div>`;
 }
 
@@ -16489,7 +16483,7 @@ function soMaj() {
     const ic = { info: "info", warn: "warning", err: "warning-octagon" };
     const A = [];
     const sansPrix = [...new Set(r.ordres.filter(o => o.sansPrix).map(o => o.label))];
-    if (sansPrix.length) A.push(["err", "Cours inconnu pour " + sansPrix.join(", ") + " : tape un prix limite."]);
+    if (sansPrix.length) A.push(["err", "Cours inconnu pour " + sansPrix.join(", ") + " : tape un prix."]);
     r.ordres.forEach((o, i) => {
       if (o.pl && !o.n && Number(_soEd.lignes[i].val) > 0)
         A.push(["warn", "Ordre " + (i + 1) + " : ce montant ne paie pas une part de " + o.label + " (" + pacPrix(o.pl) + ")."]);
@@ -27423,7 +27417,7 @@ const DASH_WIDGETS = [
       if (!r || r.bloque || !r.plan.ordres.length) return null;
       const od = r.plan.ordres[0], n = r.plan.ordres.length;
       return { lbl: "Prochain achat", val: od.n + " × " + od.label,
-               sub: "prix limite " + pacPrix(od.pl) + (od.gratuit ? ", ordre gratuit" : "")
+               sub: "prix " + pacPrix(od.pl) + (od.gratuit ? ", ordre gratuit" : "")
                     + (n > 1 ? " · " + n + " ordres, " + pacEur(r.plan.total).replace(" €", " €") + " au total" : ""),
                go: "Voir le plan" };
     },

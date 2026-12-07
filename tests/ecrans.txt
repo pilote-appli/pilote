@@ -11,8 +11,7 @@
 # Trois captures par job (lot), 45 au plus : chaque lot a ses 50 annotations.
 # Tour complet de l'app : tests/ecrans-tour.txt.
 #
-# 4.4.88 (03/12/2026) : Pret, onglet PEA (PRU frais compris) et vue
-# d'ensemble (gains nets inchanges) ; fenetre d'import des releves du PEA.
-pr-pea
-pr-overview
-js:ctoOuvrirImport()
+# 4.4.89 (07/12/2026) : Plan d'epargne, Equilibrage : colonne Prix (le cours
+# actuel) dans Prochain achat et le simulateur d'ordres, une ligne ajoutee.
+js:(goTab('strat'),pePage('equil'),soAjouter())
+js:(goTab('strat'),pePage('equil'),soAjouter()) 500

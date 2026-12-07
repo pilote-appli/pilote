@@ -304,7 +304,10 @@ ne jamais modifier le calcul sans les relancer.
 * **Heure du cours** : Yahoo diffuse Euronext avec 15 min de retard ; pendant
   la séance on affiche donc l'heure du cours, « clôture du JJ/MM » seulement
   hors séance ou si le cours date d'un autre jour (`pacCoursInfo`).
-* **Prix limite** arrondi au millième, comme les cours Yahoo de ces ETF.
+* **Prix** de chaque ordre : le dernier cours, arrondi au millième comme les cours
+  Yahoo de ces ETF. Plus de marge (« prix limite » = cours + 0,2 %, réglable)
+  depuis le 07/12/2026, à la demande d'Arthur : colonne « Prix », réglage retiré,
+  une marge déjà enregistrée est ignorée.
 * Réglages dans `S.uiPrefs.prochainAchat` (comme les simulateurs) : aucune
   clé nouvelle à ajouter aux chemins de sauvegarde et de chargement.
 * `fetchLocalCours()` demande aussi le cours des lignes cibles.
@@ -328,12 +331,12 @@ toujours l'ancien calcul. Un ordre dont les frais ne collent pas à la grille es
 Le pendant manuel de Prochain achat, juste sous sa carte (ajouté dans la Wishlist
 en 4.3.5, regroupé dans Stratégie à la demande d'Arthur le 29/09/2026). Arthur compose ses ordres
 lui-même (titre parmi cibles, positions et wishlist ; quantité en parts **ou** en
-euros, arrondie à la part inférieure ; prix limite modifiable), Pilote calcule
+euros, arrondie à la part inférieure ; prix modifiable, le dernier cours par défaut), Pilote calcule
 frais, investi, débité, reste et répartition après achat. **Il ne propose rien.**
 Fonctions `so*`, bloc juste après Prochain achat.
 
-* **Un seul calcul des frais** : tarif, seuil de l'ordre gratuit, marge du prix
-  limite, plafond de 0,5 % et cibles viennent de `pacCfg()`, arrondis de `pacR2`.
+* **Un seul calcul des frais** : tarif, seuil de l'ordre gratuit,
+  plafond de 0,5 % et cibles viennent de `pacCfg()`, arrondis de `pacR2`.
   `soCalcul()` (pur) et `testsSimulateurOrdres()` (console, 10 cas) : les six cas de
   Prochain achat, repris comme ordres manuels, doivent redonner les mêmes frais,
   le même débit et le même reste au centime. Relancer les deux séries de tests
