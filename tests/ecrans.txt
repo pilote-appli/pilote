@@ -13,4 +13,5 @@
 #
 # 4.4.90 (14/12/2026) : Montres, Coros : lecture des reponses en texte de
 # Coros (rien ne change a l'ecran sans compte connecte) ; onglet Coros.
+# Relance du 14/12 : pas de Mac libre chez GitHub au premier essai.
 co-connexion
