@@ -2,6 +2,15 @@
   "_lisez_moi": "Une fiche par version, la plus récente en tête. Elle s'affiche avant l'installation (lue sur GitHub au tag de la version), une fois après, puis dans Paramètres → Mises à jour. Écrite pour l'utilisateur : ce qui change pour lui, pas pour le code. Clés : version, date (AAAA-MM-JJ), titre, nouveau, ameliore, corrige (listes, chacune facultative). Gras : ce qui précède « : » en tête de ligne l'est tout seul ; **texte** met autre chose en gras, mais seulement à partir de la fiche de la 4.4.54 (une 4.4.52 afficherait les étoiles dans « Mise à jour disponible »).",
   "versions": [
     {
+      "version": "4.4.90",
+      "date": "2026-12-14",
+      "titre": "Ta montre Coros enfin lue",
+      "corrige": [
+        "Montres, Coros : une fois connecté, Pilote n'affichait aucune séance ni aucune mesure. Coros répond en texte, et Pilote ne savait pas le lire. Tes séances arrivent maintenant dans Sports, et ton sommeil, ta VFC, ta fréquence cardiaque au repos, tes pas et ta récupération dans Ma forme. Clique sur Synchroniser maintenant dans Montres › Coros pour les récupérer.",
+        "Montres, Coros : quand Coros refuse de donner tes données (compte pas reconnu, demande bloquée), Pilote te le dit et t'indique quoi faire, au lieu de rester vide."
+      ]
+    },
+    {
       "version": "4.4.89",
       "date": "2026-12-07",
       "titre": "Tes ordres au prix du moment",
