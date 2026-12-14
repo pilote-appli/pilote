@@ -386,6 +386,166 @@ def _contenu(resultat: dict):
     return morceaux[0] if len(morceaux) == 1 else morceaux
 
 
+def _texte(resultat: dict) -> str:
+    """Le texte des blocs d'une reponse. Coros repond en texte lisible, pas en
+    JSON, et l'encode parfois en chaine JSON (entre guillemets, retours a la
+    ligne en \\n) : elle est alors decodee une fois."""
+    morceaux = []
+    for b in resultat.get("content") or []:
+        if isinstance(b, dict) and b.get("type") == "text":
+            t = str(b.get("text") or "")
+            s = t.strip()
+            if len(s) >= 2 and s[0] == s[-1] == '"':
+                try:
+                    d = json.loads(s)
+                    t = d if isinstance(d, str) else t
+                except ValueError:
+                    pass
+            morceaux.append(t)
+    return "\n".join(morceaux)
+
+
+# Coros rend ses refus comme une reponse normale (statut 200, isError faux) :
+# reconnus par leur texte (tickets publics #5 et #22 de coroslab/COROS-MCP).
+_REFUS = (
+    ("identity mismatched", "auth", "Coros ne reconnaît pas le compte connecté. Vérifie que l'app Coros "
+                                    "est connectée au même compte, puis reconnecte-toi dans Montres › Coros."),
+    ("credentials missing", "auth", "Coros ne reconnaît pas le compte connecté : reconnecte-toi dans Montres › Coros."),
+    ("anomalies detected", "api", "Coros a refusé la demande pour l'instant (« Tool call anomalies "
+                                  "detected »). Réessaie plus tard."),
+)
+
+
+def _verifier(resultat: dict, texte: str):
+    bas = texte.lower()
+    for mot, code, message in _REFUS:
+        if mot in bas:
+            raise ErreurCoros(code, message)
+    if resultat.get("isError"):
+        raise ErreurCoros("api", "Coros : " + (" ".join(texte.split())[:200] or "erreur sans détail."))
+
+
+_ENTETE = re.compile(r"^(?:\d+\.\s*(.*?)\s*[—–-]+\s*)?(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2})(?::\d{2})?)?"
+                     r"\s*(?::\s*(.*))?$")
+_PAIRE = re.compile(r"^([A-Za-z][\w ()/.%+-]*?)\s*[:=]\s*(.+)$")
+
+
+def _blocs(texte: str) -> tuple:
+    """(blocs, entete) d'une reponse en texte de Coros. Un bloc commence a une
+    ligne de date (« 1. Outdoor Run — 2026-09-27 », « 2026-10-15 »,
+    « 2026-10-22: 66 bpm ») ; ses lignes « Cle: valeur » (plusieurs par ligne,
+    separees par |) s'y rangent, cles en minuscules. Ce qui precede la premiere
+    date va dans l'entete (« Recovery: 96% »)."""
+    blocs, entete, bloc = [], {}, None
+    for ligne in texte.splitlines():
+        l = ligne.strip()
+        if not l.strip("=-—– "):
+            continue
+        m = _ENTETE.match(l)
+        if m:
+            bloc = {"jour": m.group(2)}
+            for cle, v in (("titre", m.group(1)), ("heure", m.group(3)), ("valeur", m.group(4))):
+                if v:
+                    bloc[cle] = v.strip()
+            blocs.append(bloc)
+            continue
+        cible = bloc if bloc is not None else entete
+        for morceau in re.split(r"\s*\|\s*", l):
+            p = _PAIRE.match(morceau)
+            if not p:
+                continue
+            cle, v = p.group(1).strip().lower(), p.group(2).strip()
+            cible[cle] = v
+            dedans = re.match(r"^([A-Za-z]\w*)\s*=\s*(.+)$", v)     # « Time Window: startTimestamp=… »
+            if dedans:
+                cible[dedans.group(1).lower()] = dedans.group(2).strip()
+    return blocs, entete
+
+
+def _mesure(v):
+    """Le premier nombre d'une valeur (« 12.03 km », « 8,432 », « 96% »), ou None."""
+    s = re.sub(r"(?<=\d),(?=\d{3}\b)", "", str(v if v is not None else ""))
+    m = re.search(r"-?\d+(?:[.,]\d+)?", s)
+    return float(m.group(0).replace(",", ".")) if m else None
+
+
+def _duree_s(v) -> int:
+    """Secondes de « 2:12:38 », « 45:12 », « 7h 57min », « 7h46m », « 5 min »."""
+    s = str(v or "").strip().lower()
+    m = re.match(r"^(\d+):(\d{2})(?::(\d{2}))?", s)
+    if m:
+        a, b, c = m.groups()
+        return int(a) * 3600 + int(b) * 60 + int(c) if c is not None else int(a) * 60 + int(b)
+    total = 0
+    for motif, facteur in ((r"(\d+(?:\.\d+)?)\s*h", 3600), (r"(\d+)\s*m(?!s)", 60), (r"(\d+)\s*s\b", 1)):
+        x = re.search(motif, s)
+        if x:
+            total += float(x.group(1)) * facteur
+    return round(total)
+
+
+def _seance_texte(b: dict) -> dict:
+    """Un bloc de querySportRecords avec les noms de champs que seance() lit.
+    Forme relevee sur un vrai compte par le projet libre ai-running-coach
+    (22/10/2026) : « LabelId: … | SportType: 100 », « Time Window:
+    startTimestamp=… | endTimestamp=… », « Duration: 1:00:00 | Distance: 9.00 km » ;
+    « Location » porte le nom de la seance (ticket #8 de coroslab/COROS-MCP)."""
+    d = {"labelId": _cle(b, r"^labelid$", r"^label id$"),
+         "sportType": _cle(b, r"^sporttype$", r"^sport type$") or b.get("titre"),
+         "startTime": _cle(b, r"^starttimestamp$") or (b["jour"] + " " + b.get("heure", "")).strip(),
+         "name": _cle(b, r"^location$", r"^name$", r"^title$") or ""}
+    secondes = _duree_s(_cle(b, r"^duration$", r"workout time", r"total time"))
+    if secondes:
+        d["totalTime"] = secondes
+    dist = _cle(b, r"^distance$")
+    km = _mesure(dist)
+    if km:
+        unite = str(dist).lower()
+        d["distance"] = km * 1609.344 if re.search(r"\bmi", unite) else km if re.search(r"\d\s*m\b", unite) else km * 1000
+    for cle, motifs in (("calories", (r"calorie",)), ("avgHr", (r"av.*(heart|hr)", r"heart rate")),
+                        ("ascent", (r"elev.*gain", r"ascent", r"climb"))):
+        x = _mesure(_cle(b, *motifs))
+        if x:
+            d[cle] = x
+    return d
+
+
+def _positif(v):
+    n = _mesure(v)
+    return round(n) if n and n > 0 else None
+
+
+def _forme_texte(nom: str, blocs: list, entete: dict) -> dict:
+    """{jour: {sommeil, vfc, fcRepos, pas, recup}} d'une reponse en texte, selon
+    l'outil (formes relevees sur un vrai compte : « 2026-10-22: 66 bpm »,
+    « Main Sleep (asleep): 7h 57min », « Recovery: 96% » ; « Sleep Score: 0 » ou
+    « -1% » : pas encore de donnee)."""
+    n, out = nom.lower(), {}
+
+    def mettre(jour, cle, v):
+        if v is not None:
+            out.setdefault(jour, {})[cle] = v
+
+    for b in blocs:
+        j = b["jour"]
+        if "hrv" in n:
+            mettre(j, "vfc", _positif(_cle(b, r"av.*hrv", r"hrv", r"^valeur$", r"average")))
+        elif "sleep" in n:
+            if _mesure(_cle(b, r"sleep score")) == 0:
+                continue
+            sec = _duree_s(_cle(b, r"^main sleep( \(asleep\))?$", r"^daily sleep", r"total sleep", r"^sleep$"))
+            mettre(j, "sommeil", round(sec / 60) if sec else None)
+        elif "resting" in n:
+            mettre(j, "fcRepos", _positif(_cle(b, r"^valeur$", r"resting", r"rhr")))
+        elif "daily" in n:
+            mettre(j, "pas", _positif(_cle(b, r"^steps?$", r"step")))
+    if "recover" in n:
+        p = _mesure(_cle(entete, r"^recovery"))
+        if p is not None and 0 <= p <= 100:
+            mettre(datetime.date.today().isoformat(), "recup", round(p))
+    return out
+
+
 def _listes(x, profondeur=0) -> list:
     """Les listes d'objets trouvees dans une reponse, la plus longue d'abord."""
     out = []
@@ -435,10 +595,15 @@ def _arguments(outil: dict, debut: datetime.date, fin: datetime.date) -> dict:
         if p.get("type") in ("integer", "number"):
             args[nom] = int(time.mktime(quoi.timetuple())) if "timestamp" in desc or "epoch" in desc \
                 else int(quoi.strftime("%Y%m%d"))
-        elif "yyyymmdd" in desc or r"\d{8}" in desc:
-            args[nom] = quoi.strftime("%Y%m%d")
-        else:
+        elif "yyyy-mm-dd" in desc:
             args[nom] = quoi.isoformat()
+        else:
+            args[nom] = quoi.strftime("%Y%m%d")    # le format de toutes les dates de Coros
+    jours = props.get("days")
+    if isinstance(jours, dict) and not any(
+            re.search(r"start|begin|from|since", k.lower()) for k in args):
+        n = (fin - debut).days + 1                 # outils sans dates (queryRestingHeartRate…)
+        args["days"] = min(n, int(jours["maximum"])) if jours.get("maximum") else n
     return args
 
 
@@ -602,22 +767,37 @@ def synchroniser() -> dict:
         apercu["outils"] = sorted(str(o.get("name") or "")[:80] for o in outils)[:100]
 
         def lire(outil, de, a):
-            r = _contenu(mcp.appeler("tools/call", {"name": outil["name"], "arguments": _arguments(outil, de, a)}))
+            """(enregistrements JSON, blocs du texte, entete du texte)."""
+            res = mcp.appeler("tools/call", {"name": outil["name"], "arguments": _arguments(outil, de, a)})
+            texte = _texte(res)
+            _verifier(res, texte)
+            r = _contenu(res)
             listes = _listes(r)
-            l = listes[0] if listes else ([r] if isinstance(r, dict) else [])
-            apercu[str(outil["name"])[:80]] = sorted({str(k)[:60] for e in l[:5] for k in e})[:80]
-            return l
+            l = listes[0] if listes else ([r] if isinstance(r, dict) and r else [])
+            blocs, entete = ([], {}) if l else _blocs(texte)
+            cles = {str(k)[:60] for e in (l[:5] or blocs[:5]) for k in e} | {str(k)[:60] for k in entete}
+            apercu[str(outil["name"])[:80]] = sorted(cles)[:80]
+            return l, blocs, entete
+
+        def par_nom(*noms):
+            """Les outils de Coros par leurs noms publies (coroslab/COROS-MCP, docs/en/tools.md)."""
+            return [o for n in noms for o in outils if o.get("name") == n]
 
         seances = []
         if choix["seances"]:
-            a_lire = _outils_pour(outils, ("activit", "workout", "sport record"),
-                                  ("fit", "file", "plan", "schedule", "lap", "split", "detail", "feedback"))
+            a_lire = par_nom("querySportRecords") or _outils_pour(
+                outils, ("activit", "workout", "sport record"),
+                ("fit", "file", "plan", "schedule", "lap", "split", "detail", "feedback"))
             if not a_lire:
                 erreurs.append("Séances : Coros ne propose pas d'outil de liste des séances.")
             for o in a_lire[:1]:
                 try:
-                    for a in lire(o, debut, aujourdhui):
-                        s = seance(a)
+                    l, blocs, _ = lire(o, debut, aujourdhui)
+                    lues = [seance(a) for a in l] or [seance(_seance_texte(b)) for b in blocs]
+                    if blocs and not any(lues):
+                        erreurs.append("Séances : Pilote ne reconnaît pas la réponse de Coros. "
+                                       "En attendant, importe tes séances par leurs fichiers .fit.")
+                    for s in lues:
                         if s and s["corosId"] not in vus and s["date"] >= depuis.isoformat():
                             seances.append(s)
                 except ErreurCoros as e:
@@ -631,11 +811,15 @@ def synchroniser() -> dict:
             debut_forme = aujourdhui - datetime.timedelta(days=PREMIERS_JOURS - 1)
             if data.get("jours") and derniere:
                 debut_forme = max(debut_forme, garmin._jour(derniere, aujourdhui) - datetime.timedelta(days=2))
-            for o in _outils_pour(outils, ("sleep", "hrv", "resting", "daily", "step", "recover"),
-                                  ("series", "fit", "plan", "schedule", "activit", "workout")):
+            a_lire = par_nom("querySleepOverview", "querySleepHrv", "queryRestingHeartRate",
+                             "queryDailyHealthData", "queryRecoveryStatus") or _outils_pour(
+                outils, ("sleep", "hrv", "resting", "daily", "step", "recover"),
+                ("series", "fit", "plan", "schedule", "activit", "workout"))
+            for o in a_lire:
                 try:
-                    for r in lire(o, debut_forme, aujourdhui):
-                        jour, v = _jour_forme(r)
+                    l, blocs, entete = lire(o, debut_forme, aujourdhui)
+                    lus = [_jour_forme(r) for r in l] if l else list(_forme_texte(str(o["name"]), blocs, entete).items())
+                    for jour, v in lus:
                         if jour and v:
                             forme[jour] = {**forme.get(jour, {}), **v}
                 except ErreurCoros as e:

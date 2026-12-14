@@ -54,6 +54,8 @@ class _Coros(BaseHTTPRequestHandler):
     renouv = "renouv-1"
     sse = False
     refuser = False
+    texte = False        # True : vrais noms d'outils et reponses en texte
+    refus = ""           # texte d'un refus de Coros (statut 200, isError faux)
     appels = []
 
     def log_message(self, *a):
@@ -122,6 +124,8 @@ class _Coros(BaseHTTPRequestHandler):
     def _mcp(self, msg):
         if msg["method"] == "initialize":
             return {"protocolVersion": coros.VERSION_MCP, "capabilities": {"tools": {}}, "serverInfo": {"name": "coros"}}
+        if _Coros.texte:
+            return self._mcp_texte(msg)
         if msg["method"] == "tools/list":
             dates = {"type": "object", "properties": {
                 "startDay": {"type": "string", "description": "start date, format yyyyMMdd"},
@@ -148,6 +152,59 @@ class _Coros(BaseHTTPRequestHandler):
                     {"happenDay": _compact(1), "rhr": 49, "avgHrv": 61, "steps": 10342, "recoveryPct": 87}])}]}
             raise AssertionError("outil inattendu : " + nom)
         return {}
+
+    def _mcp_texte(self, msg):
+        """Comme le vrai serveur : noms publies (coroslab/COROS-MCP, docs/en/tools.md)
+        et reponses en texte, de la forme relevee sur un vrai compte (ai-running-coach)."""
+        def dates(desc="Start date in yyyyMMdd format"):
+            return {"type": "object", "properties": {
+                "startDate": {"type": "string", "description": desc},
+                "endDate": {"type": "string", "description": "End date in yyyyMMdd format"},
+                "days": {"type": "integer", "description": "Number of recent days"},
+                "limit": {"type": "integer"}}}
+        jours = {"type": "object", "properties": {"days": {"type": "integer"}}}
+        if msg["method"] == "tools/list":
+            return {"tools": [
+                {"name": "queryWorkoutLibrary", "description": "Query workouts in the library", "inputSchema": jours},
+                {"name": "querySportRecords", "description": "Find activities by date", "inputSchema": dates()},
+                {"name": "getActivityDetail", "description": "Activity detail", "inputSchema": jours},
+                {"name": "downloadActivityFitFiles", "description": "Download FIT files", "inputSchema": dates()},
+                {"name": "queryAvgHeartRate", "description": "Query daily average heart rate", "inputSchema": dates()},
+                {"name": "querySleepOverview", "description": "Query sleep", "inputSchema": dates()},
+                {"name": "querySleepHrv", "description": "Sleep HRV", "inputSchema": dates()},
+                {"name": "queryRestingHeartRate", "description": "Resting heart rate", "inputSchema": jours},
+                {"name": "queryDailyHealthData", "description": "Daily health", "inputSchema": jours},
+                {"name": "queryRecoveryStatus", "description": "Recovery", "inputSchema": {"type": "object"}},
+                {"name": "createScheduledWorkout", "description": "Create a workout", "inputSchema": dates()},
+            ]}
+        nom, args = msg["params"]["name"], msg["params"]["arguments"]
+        _Coros.appels.append((nom, args))
+        if _Coros.refus:
+            return {"content": [{"type": "text", "text": _Coros.refus}], "isError": False}
+        t = int(time.mktime(datetime.datetime.combine(AUJ - datetime.timedelta(days=1), datetime.time(7, 30)).timetuple()))
+        textes = {
+            "querySportRecords": json.dumps(                  # encodee en chaine JSON, comme vu en vrai
+                f"Sport Records — {_iso(30)} to {_iso(0)} (3 records)\n========================\n\n"
+                f"1. Outdoor Run — {_iso(1)}\n   Location: Endurance 40 min\n"
+                f"   Time Window: startTimestamp={t} | endTimestamp={t + 2710}\n"
+                f"   Duration: 45:10 | Distance: 7.42 km\n   Average Pace: 6:05 /km\n"
+                f"   Average Heart Rate: 148 bpm | Calories: 512 kcal | Elevation Gain: 35 m\n"
+                f"   LabelId: 481221836600803431 | SportType: 100\n\n"
+                f"2. Pool Swim — {_iso(2)}\n   Duration: 0:30:00 | Distance: 1,500 m\n"
+                f"   LabelId: 481221836600803432 | SportType: 300\n\n"
+                f"3. Sport(9807) — {_iso(3)}\n   Duration: 1:00:00\n   LabelId: 481221836600803433 | SportType: 9807"),
+            "querySleepOverview": f"Sleep Overview\n========================\n\n{_iso(0)}\nSleep Score: 0\n"
+                                  f"Sleep detail for this day is not available yet.\n\n{_iso(1)}\nSleep Score: 91\n"
+                                  f"Daily Sleep: 8h 10min (incl. naps)\nMain Sleep (asleep): 7h 57min\n"
+                                  f"Main Sleep Window: {_iso(1)} 00:28 - {_iso(1)} 08:30",
+            "querySleepHrv": f"Sleep HRV\n\n{_iso(1)}\nAverage HRV: 61 ms | Normal Range: 50-70 ms",
+            "queryRestingHeartRate": f"Resting Heart Rate\n{_iso(1)}: 49 bpm\n{_iso(2)}: No data",
+            "queryDailyHealthData": f"Resting HR: 68 bpm | HRV Baseline: 42 ms\n\n{_iso(1)}\nSteps: 10,342 | Calories: 2,310 kcal",
+            "queryRecoveryStatus": "Recovery: 87%\nLevel: Heavy training allowed",
+        }
+        if nom not in textes:
+            raise AssertionError("outil inattendu : " + nom)
+        return {"content": [{"type": "text", "text": textes[nom]}]}
 
     @staticmethod
     def activites():
@@ -183,6 +240,7 @@ class TestCoros(unittest.TestCase):
         _Coros.appels.clear()
         _Coros.codes.clear()
         _Coros.renouv, _Coros.sse, _Coros.refuser = "renouv-1", False, False
+        _Coros.texte, _Coros.refus = False, ""
         coros._acces.update(valeur="", fin=0.0)
         for f in storage.get_user_dir().glob("*.json"):
             f.unlink()
@@ -246,6 +304,51 @@ class TestCoros(unittest.TestCase):
         self.assertIn("query_activity_list", apercu["outils"])
         self.assertIn("avgHr", apercu["query_activity_list"])
         self.assertNotIn("7420.5", json.dumps(apercu))        # des noms, jamais de valeurs
+
+    def test_reponses_en_texte_comme_le_vrai_coros(self):
+        """Le cas de l'ami d'Arthur (14/12/2026) : connecte, mais rien d'affiche,
+        parce que le vrai Coros repond en texte et que Pilote n'attendait que du JSON."""
+        self._connecter()
+        _Coros.texte = True
+        r = coros.synchroniser()
+        self.assertEqual(r["erreurs"], [])
+        par_id = {s["corosId"]: s for s in r["seances"]}
+        self.assertEqual(len(par_id), 3)
+        f = par_id["481221836600803431"]
+        self.assertEqual((f["sport"], f["date"], f["time"], f["duration"], f["distance"], f["note"]),
+                         ("course", _iso(1), "07:30", 45, 7.42, "Endurance 40 min"))
+        self.assertEqual((f["fcMoy"], f["kcal"], f["elevation"]), (148, 512, 35))
+        n = par_id["481221836600803432"]
+        self.assertEqual((n["sport"], n["duration"], n["distance"]), ("natation", 30, 1500))
+        self.assertEqual(par_id["481221836600803433"]["sport"], "autre")
+        j = coros.config()["jours"]
+        self.assertEqual(j[_iso(1)], {"sommeil": 477, "vfc": 61, "fcRepos": 49, "pas": 10342})
+        self.assertEqual(j[_iso(0)], {"recup": 87})               # « Sleep Score: 0 » : pas une nuit
+        self.assertNotIn(_iso(2), j)                              # « No data »
+        appels = dict(_Coros.appels)
+        self.assertNotIn("createScheduledWorkout", appels)        # jamais un outil d'écriture
+        self.assertNotIn("queryWorkoutLibrary", appels)           # pas la liste des séances
+        self.assertNotIn("queryAvgHeartRate", appels)             # pas la FC au repos
+        self.assertEqual(appels["querySportRecords"]["startDate"], _iso(30).replace("-", ""))
+        self.assertEqual(appels["queryRestingHeartRate"], {"days": 30})
+        self.assertNotIn("days", appels["querySleepOverview"])   # les dates suffisent
+        apercu = coros.load_data()["apercu"]
+        self.assertIn("labelid", apercu["querySportRecords"])
+        self.assertNotIn("481221836600803431", json.dumps(apercu))  # des noms, jamais de valeurs
+
+    def test_refus_de_coros_affiche(self):
+        """Coros refuse avec un statut 200 et un texte : Pilote le dit au lieu de ne rien montrer."""
+        self._connecter()
+        _Coros.texte = True
+        _Coros.refus = ("Client authentication credentials missing, expired, or identity mismatched. "
+                        "Diagnostic advice: Verify COROS App login status.")
+        with self.assertRaises(coros.ErreurCoros) as e:
+            coros.synchroniser()
+        self.assertEqual(e.exception.code, "auth")
+        _Coros.refus = "Tool call anomalies detected. High risk of session context pollution."
+        r = coros.synchroniser()
+        self.assertTrue(r["erreurs"] and "anomalies" in r["erreurs"][0], r["erreurs"])
+        self.assertEqual(r["seances"], [])
 
     def test_vus_et_acces_retire(self):
         self._connecter()

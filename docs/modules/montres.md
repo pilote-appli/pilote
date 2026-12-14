@@ -62,8 +62,42 @@ puis l'oublie ; la forme déjà lue reste.
 
 JSON-RPC sur HTTP : `initialize`, `notifications/initialized`, `tools/list`,
 `tools/call` ; réponse en JSON ou en flux SSE (les deux sont lus), en-tête
-`Mcp-Session-Id` repris. **Coros ne publie ni les noms de ses outils ni la
-forme de leurs réponses** : Pilote les reconnaît par leurs mots.
+`Mcp-Session-Id` repris.
+
+**Panne du 14/12/2026 : connecté, rien d'affiché** (signalée par un ami
+d'Arthur). Trois causes, corrigées le même jour :
+
+1. **Coros répond en texte lisible, pas en JSON** (« Duration: 1:00:00 |
+   Distance: 9.00 km », parfois encodé en chaîne JSON). Pilote n'attendait que
+   du JSON : zéro séance, zéro mesure, et aucune erreur. `_texte` + `_blocs`
+   découpent maintenant le texte (un bloc par ligne de date, ses « Clé:
+   valeur »), `_seance_texte` et `_forme_texte` en tirent séances et forme.
+2. **Mauvais outil** : la reconnaissance par mots pouvait prendre
+   `queryWorkoutLibrary` (la bibliothèque d'entraînements) pour la liste des
+   séances, et `queryAvgHeartRate` pour la FC au repos. Les outils sont
+   d'abord pris par leurs **noms publiés** (`par_nom`) ; les mots ne servent
+   plus que si aucun n'existe.
+3. **Coros refuse avec un statut 200** (`isError` faux) et un texte :
+   « identity mismatched » (compte non reconnu → code `auth`, « À
+   reconnecter ») ou « Tool call anomalies detected » (→ erreur affichée).
+   `_verifier` les reconnaît ; avant, ils passaient pour une réponse vide.
+
+Sources (lues le 14/12/2026) : la doc officielle
+`github.com/coroslab/COROS-MCP`, `docs/en/tools.md` (34 outils, dates en
+`yyyyMMdd`, exemples de réponses), ses tickets publics (#5, #8, #22, #32), et
+le format relevé sur un vrai compte par le projet libre `ai-running-coach`
+(`LabelId: … | SportType: 100`, `Time Window: startTimestamp=…`, « Location »
+= nom de la séance, `2026-10-22: 66 bpm`, `Recovery: 96%`, `Sleep Score: 0` =
+nuit pas encore calculée). **Toujours pas essayé par nous avec un vrai
+compte** : `apercu` garde désormais aussi les clés du texte (`labelid`,
+`duration`…), à lire après le prochain essai.
+
+Outils lus : `querySportRecords` (séances), `querySleepOverview`,
+`querySleepHrv`, `queryRestingHeartRate`, `queryDailyHealthData` (pas),
+`queryRecoveryStatus` (récupération du jour seulement). Les outils qui ne
+prennent qu'un nombre de jours reçoivent `days` (borné par leur `maximum`).
+
+Reconnaissance par les mots (seulement si aucun nom publié n'est là) :
 
 * Séances : le premier outil dont le nom ou la description parle d'`activit`,
   `workout`, `sport record`, sauf `fit`, `file`, `plan`, `schedule`, `lap`,
@@ -147,10 +181,12 @@ Module « Montres » dans `DASH_WIDGETS`, prêtes quand Garmin et Coros sont lus
 * `tests/test_fit.py` (5 cas) : fichiers fabriqués d'après le SDK (petit et
   grand boutiste, champ développeur, en-tête compressé, multisport, valeurs
   invalides, fichiers refusés ou coupés).
-* `tests/test_coros.py` (6 cas) : faux serveur d'après ce que le vrai annonce
+* `tests/test_coros.py` (8 cas) : faux serveur d'après ce que le vrai annonce
   (découverte, enregistrement, PKCE vérifié, rotation du jeton) et le
-  protocole MCP (JSON et SSE). Les noms d'outils et de champs y sont des
-  **suppositions**.
+  protocole MCP (JSON et SSE). Deux modes : outils et champs supposés en JSON
+  (avant le 14/12), et **vrais noms d'outils avec réponses en texte** au
+  format relevé sur un vrai compte, refus « identity mismatched » et
+  « anomalies detected » compris. Ces deux cas échouent sur l'ancien code.
 * Banc navigateur du 03/11/2026 (données de Brice) : import d'un .fit,
   réimport grisé, fichier abîmé signalé, écrans Coros (sans connexion et
   connecté, simulé), Ma forme avec la récupération, tuiles, aucune erreur en
