@@ -2,6 +2,14 @@
   "_lisez_moi": "Une fiche par version, la plus récente en tête. Elle s'affiche avant l'installation (lue sur GitHub au tag de la version), une fois après, puis dans Paramètres → Mises à jour. Écrite pour l'utilisateur : ce qui change pour lui, pas pour le code. Clés : version, date (AAAA-MM-JJ), titre, nouveau, ameliore, corrige (listes, chacune facultative). Gras : ce qui précède « : » en tête de ligne l'est tout seul ; **texte** met autre chose en gras, mais seulement à partir de la fiche de la 4.4.54 (une 4.4.52 afficherait les étoiles dans « Mise à jour disponible »).",
   "versions": [
     {
+      "version": "4.4.91",
+      "date": "2026-12-15",
+      "titre": "Tes séances Strava dans Pilote",
+      "nouveau": [
+        "Montres, Fichiers .fit : Pilote lit maintenant l'archive de ton compte Strava. Demande-la sur strava.com (Paramètres › Mon compte › Télécharger ou supprimer votre compte), puis choisis les fichiers .fit.gz du dossier activities, ou l'archive .zip entière : tes séances arrivent dans Sports, sans doublon avec celles déjà importées."
+      ]
+    },
+    {
       "version": "4.4.90",
       "date": "2026-12-14",
       "titre": "Ta montre Coros enfin lue",
