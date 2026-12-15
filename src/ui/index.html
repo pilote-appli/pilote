@@ -4502,6 +4502,9 @@ html.verre .toast-stack .toast {
           <li><b>Coros</b>&nbsp;: dans l'app, ouvre la séance, puis «&nbsp;⋯&nbsp;» › Exporter › .fit. Ou sur
             t.coros.com (Training Hub)&nbsp;: la séance › Exporter.</li>
           <li><b>Autre montre</b>&nbsp;: son site ou son app propose aussi l'export «&nbsp;FIT&nbsp;» de chaque séance.</li>
+          <li><b>Strava</b>&nbsp;: sur strava.com, Paramètres › Mon compte › Télécharger ou supprimer votre compte ›
+            Demander votre archive. Dans l'archive reçue par mail, le dossier <b>activities</b> contient
+            les séances en .fit.gz&nbsp;: choisis-les (ou l'archive .zip entière). Les .gpx et .tcx ne sont pas lus.</li>
           <li><b>Choisis les fichiers</b> ci-contre&nbsp;: plusieurs d'un coup, ou un .zip.
             <small>Un fichier déjà importé n'ajoute pas la séance une seconde fois.</small></li>
         </ol>
@@ -4510,7 +4513,7 @@ html.verre .toast-stack .toast {
     <div class="card">
       <div class="card-h"><span class="card-t">Importer</span></div>
       <div class="card-b">
-        <input type="file" id="mo-fit-input" accept=".fit,.zip" multiple hidden onchange="moFitLire(this)">
+        <input type="file" id="mo-fit-input" accept=".fit,.gz,.zip" multiple hidden onchange="moFitLire(this)">
         <button class="btn btn-primary" onclick="moFitChoisir()"><i class="ph ph-file-arrow-down"></i> Choisir des fichiers .fit</button>
         <div id="mo-fit-liste"></div>
       </div>

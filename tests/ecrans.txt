@@ -11,7 +11,6 @@
 # Trois captures par job (lot), 45 au plus : chaque lot a ses 50 annotations.
 # Tour complet de l'app : tests/ecrans-tour.txt.
 #
-# 4.4.90 (14/12/2026) : Montres, Coros : lecture des reponses en texte de
-# Coros (rien ne change a l'ecran sans compte connecte) ; onglet Coros.
-# Relance du 14/12 : pas de Mac libre chez GitHub au premier essai.
-co-connexion
+# 4.4.91 (15/12/2026) : Montres, Fichiers .fit : lecture des .fit.gz de
+# l'archive Strava, etape Strava dans les explications.
+mo-fit
