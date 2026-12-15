@@ -16,10 +16,12 @@ from __future__ import annotations
 
 import base64
 import datetime
+import gzip
 import hashlib
 import io
 import struct
 import zipfile
+import zlib
 
 import garmin
 
@@ -181,14 +183,30 @@ def seances(octets: bytes) -> list:
     return out
 
 
+def _degz(octets: bytes) -> bytes:
+    """Un .fit.gz (archive de compte Strava : activities/123.fit.gz) -> le .fit.
+    Lu par morceaux et borne a TAILLE_MAX : un faux .gz ne remplit pas la memoire."""
+    if octets[:2] != b"\x1f\x8b":
+        return octets
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(octets)) as g:
+            out = g.read(TAILLE_MAX + 1)
+    except (OSError, EOFError, zlib.error):
+        raise ErreurFit("Ce .gz est abîmé.")
+    if len(out) > TAILLE_MAX:
+        raise ErreurFit("Ce fichier est trop gros pour un .fit de séance.")
+    return out
+
+
 def lire(fichiers: list) -> dict:
-    """[{nom, b64}] choisis dans la page (.fit, ou .zip d'un export complet)
-    -> {seances, erreurs: [{nom, erreur}]}. Rien n'est enregistre."""
+    """[{nom, b64}] choisis dans la page (.fit ou .fit.gz, ou .zip d'un export
+    complet, archive Strava comprise) -> {seances, erreurs: [{nom, erreur}]}.
+    Rien n'est enregistre."""
     seances_, erreurs = [], []
 
     def un(nom, octets):
         try:
-            seances_.extend(seances(octets))
+            seances_.extend(seances(_degz(octets)))
         except ErreurFit as e:
             erreurs.append({"nom": nom, "erreur": str(e)})
 
@@ -202,7 +220,7 @@ def lire(fichiers: list) -> dict:
         if octets[:2] == b"PK":
             try:
                 with zipfile.ZipFile(io.BytesIO(octets)) as z:
-                    noms = [i for i in z.infolist() if i.filename.lower().endswith(".fit")
+                    noms = [i for i in z.infolist() if i.filename.lower().endswith((".fit", ".fit.gz"))
                             and i.file_size <= TAILLE_MAX][:2000]
                     if not noms:
                         erreurs.append({"nom": nom, "erreur": "Aucun fichier .fit dans ce .zip."})

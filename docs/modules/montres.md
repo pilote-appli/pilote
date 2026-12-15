@@ -138,6 +138,16 @@ Valeurs « invalides » du SDK (0xFF…) ignorées ; fichier coupé : ce qui pr�
 la coupure est gardé. Un `.zip` (export complet) est ouvert, 2 000 fichiers au
 plus, 50 Mo par fichier.
 
+**Archive Strava** (15/12/2026) : à la place de l'API écartée, l'archive du
+compte (Paramètres › Mon compte › Télécharger ou supprimer votre compte) range
+les séances dans `activities/` en `.fit.gz`. `fit._degz` décompresse un `.fit.gz`
+(reconnu à ses deux premiers octets, borné à 50 Mo décompressés), choisi seul
+ou dans le `.zip`. Les `.gpx` et `.tcx` de l'archive ne sont pas lus. Format de
+l'archive (dossier, `.fit.gz`, chemin des menus) non vérifié : à essayer sur
+une vraie archive.
+Une archive avec photos peut peser des centaines de Mo, envoyées en base64 par
+le pont : l'écran conseille plutôt de choisir les `.fit.gz` du dossier.
+
 `fit_lire(fichiers)` (pont, lecture seule) rend les séances avec un `fitId`
 (empreinte du début, du sport et de la durée : le même fichier relu donne le
 même). La page les montre cochées ; celles déjà dans Sports (même `fitId`, ou
@@ -178,9 +188,10 @@ Module « Montres » dans `DASH_WIDGETS`, prêtes quand Garmin et Coros sont lus
 
 ## Tests
 
-* `tests/test_fit.py` (5 cas) : fichiers fabriqués d'après le SDK (petit et
+* `tests/test_fit.py` (6 cas) : fichiers fabriqués d'après le SDK (petit et
   grand boutiste, champ développeur, en-tête compressé, multisport, valeurs
-  invalides, fichiers refusés ou coupés).
+  invalides, fichiers refusés ou coupés), et une archive façon Strava
+  (`.fit.gz` dans un `.zip`, `.gpx` ignoré, `.gz` abîmé signalé).
 * `tests/test_coros.py` (8 cas) : faux serveur d'après ce que le vrai annonce
   (découverte, enregistrement, PKCE vérifié, rotation du jeton) et le
   protocole MCP (JSON et SSE). Deux modes : outils et champs supposés en JSON

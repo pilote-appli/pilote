@@ -5,9 +5,13 @@ SDK de Garmin (en-tete de 14 octets, definitions, messages file_id, session et
 activity), en petit et en grand boutiste, avec un champ developpeur et un
 en-tete compresse : ce que les montres ecrivent vraiment.
 """
+import base64
+import gzip
+import io
 import struct
 import sys
 import unittest
+import zipfile
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -100,6 +104,28 @@ class TestFit(unittest.TestCase):
         coupe = _fichier(_definition(0, 18, ses) + _donnees(0, ses))[:30]
         with self.assertRaises(fit.ErreurFit):
             fit.seances(coupe)
+
+    def test_archive_strava_fit_gz(self):
+        # Archive de compte Strava : activities/<id>.fit.gz, plus des .gpx non lus
+        a, b_ = _session(), _session(sport=2, metres=40000, debut=DEBUT + 90000)
+        fa = _fichier(_definition(0, 18, a) + _donnees(0, a))
+        fb = _fichier(_definition(0, 18, b_) + _donnees(0, b_))
+        tampon = io.BytesIO()
+        with zipfile.ZipFile(tampon, "w") as z:
+            z.writestr("export_1/activities/111.fit.gz", gzip.compress(fa))
+            z.writestr("export_1/activities/222.fit.gz", gzip.compress(fb))
+            z.writestr("export_1/activities/333.gpx", "<gpx/>")
+            z.writestr("export_1/activities.csv", "Activity ID\n")
+        r = fit.lire([{"nom": "export_1.zip", "b64": base64.b64encode(tampon.getvalue()).decode()}])
+        self.assertEqual([s["sport"] for s in r["seances"]], ["course", "velo"])
+        self.assertEqual(r["erreurs"], [])
+        # Même séance en .fit et en .fit.gz : même identifiant (pas de doublon)
+        self.assertEqual(r["seances"][0]["fitId"], fit.seances(fa)[0]["fitId"])
+        # .fit.gz choisis un par un, et un .gz abîmé : une erreur, pas un plantage
+        r = fit.lire([{"nom": "111.fit.gz", "b64": base64.b64encode(gzip.compress(fa)).decode()},
+                      {"nom": "abime.fit.gz", "b64": base64.b64encode(gzip.compress(fa)[:20]).decode()}])
+        self.assertEqual(len(r["seances"]), 1)
+        self.assertEqual([e["nom"] for e in r["erreurs"]], ["abime.fit.gz"])
 
 
 if __name__ == "__main__":
