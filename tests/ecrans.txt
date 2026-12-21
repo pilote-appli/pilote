@@ -11,6 +11,7 @@
 # Trois captures par job (lot), 45 au plus : chaque lot a ses 50 annotations.
 # Tour complet de l'app : tests/ecrans-tour.txt.
 #
-# 4.4.91 (15/12/2026) : Montres, Fichiers .fit : lecture des .fit.gz de
-# l'archive Strava, etape Strava dans les explications.
-mo-fit
+# 4.4.92 (21/12/2026) : Parametres, rubrique Bilan de la semaine ; fenetre
+# Ajouter une tuile : recherche et pastilles des categories.
+js:openSettings('bilan')
+js:dashOpenPick(null)
