@@ -1615,6 +1615,16 @@ button.set-res:hover { background: var(--hover); }
   font-size: 12px; font-weight: 500; color: var(--txt2);
 }
 .dash-pick-grp:first-child { margin-top: 0; }
+.dash-pick-list { position: relative; }
+.dash-pick-cherche { margin: 4px 0 10px; }
+.dash-pick-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.dash-pick-cat {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--brd); background: var(--bg3); color: var(--txt2);
+  font-family: inherit; font-size: 11.5px; cursor: pointer; transition: border-color .12s, color .12s;
+}
+.dash-pick-cat:hover { border-color: var(--accent); color: var(--accent-text); }
+.dash-pick-cat[hidden], .dash-pick[hidden], .dash-pick-grp[hidden], .dash-pick-vide[hidden] { display: none; }
 .dash-pick-state { margin-left: auto; font-size: 10.5px; color: var(--txt3); font-family: var(--mono); }
 
 /* ── Santé ──────────────────────────────────────────────────────────────── */
@@ -5274,6 +5284,8 @@ html.verre .toast-stack .toast {
                 onclick="setGoSection('masques')"><span class="set-nav-ico"><i class="ph ph-eye-slash"></i></span>Masqués</button>
         <button type="button" class="set-nav-btn" data-set="annee"
                 onclick="setGoSection('annee')"><span class="set-nav-ico"><i class="ph ph-sparkle"></i></span>Mon année</button>
+        <button type="button" class="set-nav-btn" data-set="bilan"
+                onclick="setGoSection('bilan')"><span class="set-nav-ico"><i class="ph ph-calendar-check"></i></span>Bilan de la semaine</button>
         <!-- Un réglage par module coché, dans l'ordre de la barre latérale (_setNavModules) -->
         <div class="set-nav-grp" id="set-nav-mods">Mes modules</div>
         <button type="button" class="set-nav-btn" data-set="pea" data-mod="sec-pea"
@@ -5421,6 +5433,15 @@ html.verre .toast-stack .toast {
             de 2026 se met à jour au fil de l'année ; ensuite, le bilan d'une année arrive le
             1ᵉʳ janvier suivant. Les années passées restent ici.</p>
           <div id="cfg-anbilan"></div>
+        </div>
+
+        <!-- ──── BILAN DE LA SEMAINE : ouverture du dimanche, notification iPhone (bilanRenderReglages) ──── -->
+        <div class="set-sec" data-sec="bilan">
+          <h3>Bilan de la semaine</h3>
+          <p class="set-lead">La semaine passée sur une page : ta bourse, ton sport, tes dépenses, ton poids
+            et ce qui t'attend la semaine suivante, à enregistrer en PDF. Il peut s'ouvrir tout seul
+            chaque dimanche, et arriver sur ton iPhone.</p>
+          <div class="set-res-liste" id="cfg-bilan"></div>
         </div>
 
         <!-- ──── CTO ──── -->
@@ -5853,6 +5874,12 @@ html.verre .toast-stack .toast {
   <div class="modal" style="max-width:520px">
     <h2 id="dash-pick-title">Afficher ici&#8230;</h2>
     <p class="m-note">Une tuile dont le module n'a rien &#224; dire se masque d'elle-m&#234;me.</p>
+    <label class="set-cherche dash-pick-cherche">
+      <i class="ph ph-magnifying-glass"></i>
+      <input type="search" id="dash-pick-cherche" placeholder="Chercher une tuile"
+             autocomplete="off" spellcheck="false" aria-label="Chercher une tuile" oninput="dashPickFiltrer(this.value)">
+    </label>
+    <div class="dash-pick-cats" id="dash-pick-cats" role="group" aria-label="Aller à une catégorie"></div>
     <div class="dash-pick-list" id="dash-pick-list"></div>
     <div class="mact">
       <div style="flex:1"></div>
@@ -13428,6 +13455,7 @@ function setGoSection(id) {
   if (id === "nav") cfgRenderModules();
   if (id === "masques") _cfgRenderMasques();
   if (id === "annee") anRenderReglages();
+  if (id === "bilan") bilanRenderReglages();
   if (id === "cto" || id === "actus" || id === "agenda" || id === "garmin") cfgRenderModule(id);
   if (id === "comptes" || id === "sport") _setCorps(id);
   if (id === "maj") majRenderSection();
@@ -29139,13 +29167,7 @@ async function bilanOuvrir(lundi) {
     const auto = ov.querySelector("#bilan-auto"), heure = ov.querySelector("#bilan-heure");
     auto.checked = !!p.auto;
     heure.value = /^\d\d:\d\d$/.test(p.heure || "") ? p.heure : "18:00";
-    // Activer ou changer l'heure ne rouvre pas tout de suite le bilan qu'on a sous les yeux
-    const regler = () => {
-      S.uiPrefs = S.uiPrefs || {};
-      S.uiPrefs.bilan = { auto: auto.checked, heure: heure.value || "18:00", vu: _bilanDernierRdv(heure.value) };
-      _enregistrerUiPrefs();
-      showToastModern(auto.checked ? "Le bilan s'ouvrira chaque dimanche à " + (heure.value || "18:00").replace(":", " h ") : "Le bilan ne s'ouvrira plus tout seul", "ok");
-    };
+    const regler = () => bilanReglerAuto(auto.checked, heure.value);
     auto.onchange = regler;
     heure.onchange = () => { if (auto.checked) regler(); };
   }
@@ -29161,6 +29183,54 @@ async function bilanOuvrir(lundi) {
   frame.srcdoc = html;
   ov.querySelector("#bilan-pdf").onclick = () => _rapportImprimer(frame, html, "Pilote_bilan_" + lundi);
   if (typeof dashRender === "function") dashRender();   // le total de la tuile
+}
+
+/** « Chaque dimanche à » : depuis la fenêtre du bilan ou les Paramètres.
+    Activer ou changer l'heure ne rouvre pas tout de suite le bilan de la semaine passée. */
+function bilanReglerAuto(auto, heure) {
+  heure = heure || "18:00";
+  S.uiPrefs = S.uiPrefs || {};
+  S.uiPrefs.bilan = { auto: !!auto, heure, vu: _bilanDernierRdv(heure) };
+  _enregistrerUiPrefs();
+  showToastModern(auto ? "Le bilan s'ouvrira chaque dimanche à " + heure.replace(":", " h ") : "Le bilan ne s'ouvrira plus tout seul", "ok");
+}
+
+/** Paramètres › Bilan de la semaine (21/12/2026, demande d'Arthur : la case
+    n'était que dans la fenêtre du bilan, qu'on n'ouvrait qu'avec sa tuile). */
+function bilanRenderReglages() {
+  const box = document.getElementById("cfg-bilan");
+  if (!box) return;
+  const ligne = (ico, titre, sous, droite) => `<div class="set-res">
+      <span class="set-nav-ico"><i class="ph ph-${ico}"></i></span>
+      <span class="set-res-txt"><b>${titre}</b>${sous ? `<small>${sous}</small>` : ""}</span>${droite || ""}</div>`;
+  const p = (S.uiPrefs || {}).bilan || {};
+  const heure = /^\d\d:\d\d$/.test(p.heure || "") ? p.heure : "18:00";
+  // La notification iPhone vit dans Agenda › Notifications : on dit où elle en est
+  let tel;
+  const ag = (typeof AG !== "undefined" && AG && AG.config) || {};
+  const choix = (ag.alertes || {}).resume || "";
+  if (!_modulesVisibles().has("sec-agenda")) {
+    tel = ligne("device-mobile", "Sur ton iPhone", "Passe par l'agenda iCloud : coche d'abord le module Agenda",
+      `<button type="button" class="btn btn-ghost btn-sm" onclick="setGoSection('nav')"><i class="ph ph-squares-four"></i> Modules</button>`);
+  } else if (!ag.connecte) {
+    tel = ligne("device-mobile", "Sur ton iPhone", "Relie d'abord Pilote à ton agenda iCloud",
+      `<button type="button" class="btn btn-ghost btn-sm" onclick="_setAllerOnglet('ag-connexion')"><i class="ph ph-cloud"></i> iCloud</button>`);
+  } else {
+    const lbl = (AG_ALERTES_RESUME.find(o => o[0] === choix) || AG_ALERTES_RESUME[0])[1];
+    tel = ligne(choix ? "check-circle" : "device-mobile", "Sur ton iPhone",
+      choix ? `${escHtml(lbl)}, avec la page en PDF` : "Pas de notification pour l'instant",
+      `<button type="button" class="btn btn-ghost btn-sm" onclick="_setAllerOnglet('ag-notifs')"><i class="ph ph-bell"></i> ${choix ? "Changer" : "Régler"}</button>`);
+  }
+  box.innerHTML =
+    ligne("calendar-check", "Le bilan de la semaine passée", "Semaine " + escHtml(bilanSemaineLbl(bilanLundiDefaut())),
+      `<button type="button" class="btn btn-ghost btn-sm" onclick="closeOv('ov-config');bilanOuvrir()"><i class="ph ph-chart-bar"></i> Voir le bilan</button>`)
+    + ligne("clock", "S'ouvrir tout seul dans Pilote", "Pilote fermé à l'heure dite : au lancement suivant",
+      `<label class="bilan-auto"><input type="checkbox" id="cfg-bilan-auto"${p.auto ? " checked" : ""}> Chaque dimanche à
+        <input type="time" id="cfg-bilan-heure" value="${heure}"></label>`)
+    + tel;
+  const auto = box.querySelector("#cfg-bilan-auto"), h = box.querySelector("#cfg-bilan-heure");
+  auto.onchange = () => bilanReglerAuto(auto.checked, h.value);
+  h.onchange = () => { if (auto.checked) bilanReglerAuto(true, h.value); };
 }
 
 /** Lundi de la semaine dont le dimanche à `heure` est le dernier passé. */
@@ -29738,7 +29808,21 @@ function dashOpenPick(slotId) {
   if (titre) titre.textContent = slotId ? "Afficher ici…" : "Ajouter une tuile";
   // Rangées par module, dans l'ordre de DASH_WIDGETS : un titre à chaque module
   const mods = [...new Set(DASH_WIDGETS.map(w => w.module))];
-  box.innerHTML = mods.map(m => `<div class="dash-pick-grp">${dashIcon({ module: m })}${escHtml(m)}</div>` +
+  // Une pastille par catégorie : un clic fait défiler la liste jusqu'à ses tuiles (21/12/2026, demande d'Arthur)
+  const cats = document.getElementById("dash-pick-cats");
+  if (cats) {
+    cats.innerHTML = mods.map((m, i) => `<button type="button" class="dash-pick-cat" data-g="${i}">${dashIcon({ module: m })}${escHtml(m)}</button>`).join("");
+    cats.querySelectorAll(".dash-pick-cat").forEach(b => {
+      b.onclick = () => {
+        const g = box.querySelector(`.dash-pick-grp[data-g="${b.dataset.g}"]`);
+        if (g) box.scrollTo({ top: g.offsetTop, behavior: "smooth" });   // la liste est en position: relative
+      };
+    });
+  }
+  const cherche = document.getElementById("dash-pick-cherche");
+  if (cherche) cherche.value = "";
+  box.scrollTop = 0;
+  box.innerHTML = mods.map((m, i) => `<div class="dash-pick-grp" data-g="${i}">${dashIcon({ module: m })}${escHtml(m)}</div>` +
     DASH_WIDGETS.filter(w => w.module === m).map(w => {
     const ici   = (slotId === w.id);
     const actif = actifs.has(w.id);
@@ -29747,13 +29831,33 @@ function dashOpenPick(slotId) {
     else if (actif)                      etat = "déjà affichée";
     else if (!dashModuleReady(w.module)) etat = "chargement…";
     else if (!dashWidgetHasData(w))      etat = "aucune donnée";
-    return `<button type="button" class="dash-pick${ici ? " current" : ""}"
+    return `<button type="button" class="dash-pick${ici ? " current" : ""}" data-g="${i}"
+            data-txt="${escHtml(rgNorm(w.label + " " + m))}"
             ${(actif && !ici) ? "disabled" : ""} onclick="dashPickApply('${w.id}')">
       <span class="dash-pick-lbl">${escHtml(w.label)}</span>
       <span class="dash-pick-state">${escHtml(etat)}</span>
     </button>`;
-  }).join("")).join("");
+  }).join("")).join("") + `<div class="m-empty dash-pick-vide" hidden>Aucune tuile ne correspond.</div>`;
   openOvTop("ov-dash-pick");
+  if (cherche) setTimeout(() => cherche.focus(), 50);
+}
+
+/** Recherche de la fenêtre des tuiles : sans accents ni majuscules, tous les mots
+    doivent y être. Une catégorie sans tuile trouvée disparaît, avec sa pastille. */
+function dashPickFiltrer(v) {
+  const box = document.getElementById("dash-pick-list");
+  if (!box) return;
+  const mots = rgNorm(v).split(/\s+/).filter(Boolean);
+  const vus = new Set();
+  box.querySelectorAll(".dash-pick").forEach(b => {
+    const ok = mots.every(m => b.dataset.txt.includes(m));
+    b.hidden = !ok;
+    if (ok) vus.add(b.dataset.g);
+  });
+  box.querySelectorAll(".dash-pick-grp").forEach(g => { g.hidden = !vus.has(g.dataset.g); });
+  document.querySelectorAll("#dash-pick-cats .dash-pick-cat").forEach(c => { c.hidden = !vus.has(c.dataset.g); });
+  box.querySelector(".dash-pick-vide").hidden = vus.size > 0;
+  box.scrollTop = 0;
 }
 
 async function dashPickApply(id) {
@@ -31984,6 +32088,11 @@ function rgSources() {
     if (!vis.has(b.sec.id)) return;
     b.enfants.forEach(c => add("Aller à", NAV_ICONS[b.sec.id] || "arrow-right", b.label + " › " + c.label, "", "", () => rgAller(c.id)));
   });
+  // Bilan de la semaine : sans la tuile, il n'avait pas d'autre entrée
+  add("Ouvrir", "calendar-check", "Bilan de la semaine", "la semaine passée en une page", "recap récap résumé hebdo dimanche",
+      () => { closeOv("ov-recherche"); bilanOuvrir(); });
+  add("Ouvrir", "gear-six", "Réglages du bilan de la semaine", "chaque dimanche, notification iPhone", "recap récap résumé hebdo dimanche paramètres",
+      () => { closeOv("ov-recherche"); openSettings("bilan"); });
   // PEA
   const pea = typeof _etatPea === "function" ? _etatPea() : S;
   if (vis.has("sec-pea") && pea) (pea.positions || []).forEach(p =>

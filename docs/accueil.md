@@ -252,6 +252,12 @@ En mode édition :
 * chaque tuile devient cliquable → `dashOpenPick(id)` : la modale `ov-dash-pick`
   liste les widgets et celui qu'on choisit prend **exactement la place** de
   l'ancien (`dashPickApply`) ;
+* dans cette modale (21/12/2026, demande d'Arthur : 64 tuiles, on ne trouvait
+  plus rien) : un champ « Chercher une tuile » (`dashPickFiltrer`, sans accents
+  ni majuscules, sur le nom de la tuile et sa catégorie ; une catégorie sans
+  résultat disparaît avec sa pastille) et une pastille par catégorie
+  (`w.module`) qui fait défiler la liste jusqu'à ses tuiles. La liste est en
+  `position: relative` : l'`offsetTop` d'un titre se compte depuis elle ;
 * ✕ retire la tuile, la carte pointillée « + Ajouter une tuile » en ajoute une
   à la fin, le glisser-déposer réordonne (`dashWireHomeDnd` / `dashMove`) ;
 * une tuile activée mais sans donnée reste visible en grisé : hors édition elle
@@ -346,6 +352,13 @@ santé et la semaine à venir. Direction artistique validée sur capture
 * Ouverture du dimanche (`S.uiPrefs.bilan = {auto, heure, vu}`, éteinte par
   défaut) : vérifiée chaque minute ; Pilote fermé à l'heure dite, au premier
   lancement qui suit ; une fois par semaine, jamais par-dessus une autre fenêtre.
+  Réglée par `bilanReglerAuto`, depuis la fenêtre du bilan **ou** Paramètres ›
+  Bilan de la semaine (`bilanRenderReglages`, 21/12/2026) : Arthur ne retrouvait
+  plus la case, qu'on n'atteignait qu'en ouvrant le bilan par sa tuile. Cette
+  section dit aussi où en est la notification iPhone (Agenda › Notifications,
+  ou d'abord iCloud, ou d'abord le module Agenda) et y renvoie. Ctrl+K propose
+  « Bilan de la semaine » et « Réglages du bilan de la semaine » (aussi sur
+  « récap », « résumé », « hebdo »).
 * La notification iCloud en reprend les chiffres : `docs/modules/agenda.md`.
 
 Choix d'Arthur et pièges :

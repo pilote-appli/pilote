@@ -500,7 +500,10 @@ class TestAgenda(unittest.TestCase):
         sauvegarde.save_config(dict(sauvegarde.load_config(), lastBackupAt=j(-40) + "T10:00:00"))
         sports.save_data({"sessions": [{"id": 1, "date": j(-2), "sport": "course"}]})
         p = pret.load_data()
-        p["pret"].update(date_premier_remboursement=j(10), duree_remboursement=12)
+        # Premiere mensualite un jour <= 28 : un 29-31 n'existe pas 11 mois plus tard
+        # (_plus_mois rend None, le test echouait ces jours-la, le 21/12/2026)
+        d_pret = 10 if (auj + datetime.timedelta(days=10)).day <= 28 else 14
+        p["pret"].update(date_premier_remboursement=j(d_pret), duree_remboursement=12)
         pret.save_data(p)
 
         tout = {t: "matin" for t in agenda.RAPPELS if t != "resume"}
@@ -524,7 +527,7 @@ class TestAgenda(unittest.TestCase):
         self.assertEqual(r["fin-saisie"]["jour"], auj.replace(day=1))
         self.assertEqual(r["fin-recurrent-5"]["titre"], "🔁 Loyer · −450,00 €")
         self.assertNotIn("fin-recurrent-6", r)                               # en pause
-        self.assertEqual(r["pret-premiere"]["jour"].isoformat(), j(10))
+        self.assertEqual(r["pret-premiere"]["jour"].isoformat(), j(d_pret))
         self.assertEqual(r["pret-derniere"]["jour"], agenda._plus_mois(r["pret-premiere"]["jour"], 11))
         self.assertEqual((r["sport-pause"]["jour"], r["sport-pause"]["titre"]), (dem, "🏃 Pas de séance depuis 3 jours"))
         self.assertEqual(r["sauvegarde"]["titre"], "💾 Pas de sauvegarde depuis 41 jours")   # 999 → 30
