@@ -20,7 +20,6 @@
    tabulaires posés sur <body>, sans police à chasse fixe. */
 :root {
   --p:      #7b4ea3;
-  --p2:     rgba(123,78,163,0.12);
   --accent: #c026d3;   /* fuchsia : l'accent par défaut (ACCENT_DEFAULT) */
 }
 
@@ -58,19 +57,7 @@ html::-webkit-scrollbar { display: none; }
   padding-bottom: 1.25rem; border-bottom: 1px solid var(--brd);
 }
 .topbar-brand { display: flex; align-items: center; gap: 12px; height: 34px; }
-.topbar-logo {
-  width: 34px; height: 34px; background: var(--accent);
-  border-radius: 9px; display: flex; align-items: center;
-  justify-content: center; font-weight: 800; font-size: 16px;
-  color: #fff; flex-shrink: 0; box-shadow: var(--sh);
-}
-/* Plus gros, mais la hauteur du bloc reste celle du logo (34px) */
-.topbar-title  { font-size: 25px; font-weight: 800; letter-spacing: -.7px; line-height: 1; }
 .topbar-right  { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-
-/* ── Status pill ─────────────────────────────────── */
-.sdot { width: 6px; height: 6px; border-radius: 50%; background: var(--txt3); flex-shrink: 0; transition: background .4s, box-shadow .4s; }
-.sdot.live { background: var(--g); box-shadow: 0 0 7px rgba(22,163,74,.5); }
 
 /* ── Groupe "Dernière actualisation + bouton" ────── */
 .refresh-grp {
@@ -131,9 +118,6 @@ html::-webkit-scrollbar { display: none; }
   text-overflow: ellipsis;
 }
 .mc-sub    { font-size: 12px; color: var(--txt2); margin-top: 10px; font-family: var(--mono); }
-
-/* ── Cartes "dashboard" supplementaires ─────────── */
-.dash-card-t { font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--txt2); }
 
 .dash-empty { color: var(--txt3); font-size: 12px; text-align: center; padding: 14px 0; }
 .c-g{color:var(--g)} .c-r{color:var(--r)} .c-b{color:var(--b)} .c-a{color:var(--a)} .c-p{color:var(--p)}
@@ -239,11 +223,6 @@ td:first-child { text-align: left; padding-left: 2px; font-family: var(--font); 
 .rz-chev { display: inline-block; font-size: 10px; color: var(--txt3); transition: transform .15s ease; }
 .realized-year[open] .rz-chev { transform: rotate(90deg); }
 .neu { color: var(--txt2); }
-.pb  { display: inline-block; vertical-align: middle; width: 44px; height: 3px; background: var(--bg4); border-radius: 2px; margin-left: 5px; overflow: hidden; }
-
-/* ── Calendar ────────────────────────────────────── */
-.cal { display: grid; grid-template-columns: repeat(12,1fr); gap: 3px; margin-bottom: 1rem; }
-@media(max-width:700px){ .cal { grid-template-columns: repeat(6,1fr); } }
 
 /* ── TX rows ─────────────────────────────────────── */
 .txr {
@@ -340,16 +319,6 @@ td:first-child { text-align: left; padding-left: 2px; font-family: var(--font); 
   padding: 12px 4px; border-bottom: 1px solid var(--brd);
 }
 .rule-item:last-child { border-bottom: none; padding-bottom: 16px; }
-.rule-num {
-  flex-shrink: 0; width: 26px; height: 26px;
-  background: var(--bg3); border: 1px solid var(--brd2);
-  border-radius: 6px; display: flex; align-items: center; justify-content: center;
-  font-size: 11px; font-weight: 700; font-family: var(--mono); color: var(--txt2);
-}
-.rule-body { flex: 1; min-width: 0; }
-.rule-title { font-weight: 700; font-size: 13px; line-height: 1.4; }
-.rule-text  { font-size: 12px; color: var(--txt2); margin-top: 3px; white-space: pre-wrap; line-height: 1.55; }
-.rule-actions { display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; align-items: center; }
 .strat-score-wrap {
   background: var(--bg3); border: 1px solid var(--brd); border-radius: var(--radl);
   padding: 1rem 1.1rem; margin-bottom: 1rem;
@@ -459,7 +428,6 @@ td:first-child { text-align: left; padding-left: 2px; font-family: var(--font); 
 /* — Theme sombre via [data-theme="dark"] sur <html> — */
 html[data-theme="dark"] {
   --p:      #b99be0;
-  --p2:     rgba(185,155,224,0.16);
 }
 html[data-theme="dark"] body { color: var(--txt); }
 html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: var(--brd2); }
@@ -2192,7 +2160,7 @@ body.sans-cours .refresh-grp { display: none; }
   background: transparent; border-bottom-color: transparent;
   padding: 1rem 1.25rem .3rem;
 }
-.card-t, .dash-card-t {
+.card-t {
   font-family: var(--serif); font-weight: 500;
   text-transform: none; letter-spacing: -.005em; color: var(--txt);
 }
@@ -2676,8 +2644,6 @@ body.cpt-cto .cto-bar {
 body.cpt-cto .pea-seul, body.cpt-cto .pea-info { display: none !important; }
 /* Compte crypto (body.cpt-crypto, en plus de cpt-cto) : ni secteur, ni dividende */
 body.cpt-crypto .pas-crypto { display: none !important; }
-.crypto-seul { display: none; }
-body.cpt-crypto .crypto-seul { display: revert; }
 /* Case Rendement d'un CTO : un clic change de calcul (ctoBasculerRendement) */
 /* Plan d'épargne : pages Programmés | Équilibrage, échéances à valider */
 .pe-pages { display: inline-flex; margin-bottom: 14px; }
@@ -3152,11 +3118,11 @@ html.verre .sb-grp { letter-spacing: .02em; text-transform: none; font-size: 12p
 html.verre .sb-bottom { border-top-color: var(--brd); }
 
 /* — Titres et grands chiffres : police du système, serrée — */
-html.verre :is(.card-t, .dash-card-t, .modal h2, .set-sec h3, .sp-goal-t, .sa-goal-name,
+html.verre :is(.card-t, .modal h2, .set-sec h3, .sp-goal-t, .sa-goal-name,
                .fin-month-label, .m-nav-lbl, .pea-days) {
   font-family: var(--serif); font-weight: 600; letter-spacing: -.015em;
 }
-html.verre .card-t, html.verre .dash-card-t { font-size: 17px; }
+html.verre .card-t { font-size: 17px; }
 html.verre :is(.mc-val, .mkpi-val, .fin-kpi-val, .fin-balance-val, .home-card-val, .sa-cell-val, .sp-cd) {
   font-family: var(--serif); font-weight: 600; letter-spacing: -.025em;
 }
@@ -4687,22 +4653,6 @@ html.verre .toast-stack .toast {
 </div>
 
 <!-- Routines (simples libellés réutilisables) -->
-<!-- Modale : mes sports (ajoutes par l'utilisateur) -->
-<div class="ov" id="ov-sp-sports" onclick="if(event.target===this)closeOv('ov-sp-sports')">
-  <div class="modal" style="max-width:560px">
-    <h2><i class="ph ph-medal"></i> Mes sports</h2>
-    <p class="m-note" style="margin-top:-.4rem">
-      En plus des sports livrés avec Pilote, tu peux créer les tiens et choisir
-      exactement les informations à saisir pour chacun.
-    </p>
-    <div class="set-corps" id="corps-sp-sports"><div class="sp-slist" id="sp-sports-list"></div></div>
-    <div class="mact">
-      <button class="btn btn-ghost" onclick="closeOv('ov-sp-sports')">Fermer</button>
-      <button class="btn btn-primary" onclick="spOpenCustomSport(null)"><i class="ph ph-plus"></i> Nouveau sport</button>
-    </div>
-  </div>
-</div>
-
 <!-- Modale : creation / edition d'un sport perso -->
 <div class="ov" id="ov-sp-sport" onclick="if(event.target===this)closeOv('ov-sp-sport')">
   <div class="modal" style="max-width:560px">
@@ -5549,7 +5499,7 @@ html.verre .toast-stack .toast {
           <p class="set-lead" id="cfg-sp-off" style="display:none">Le module Sports n'est pas encore chargé.</p>
           <div id="cfg-sp-corps">
             <h3 class="set-sous">Mes sports</h3>
-            <div data-corps="corps-sp-sports"></div>
+            <div class="sp-slist" id="sp-sports-list"></div>
             <div class="set-links" style="margin-top:8px">
               <button type="button" class="btn btn-ghost btn-sm" onclick="spOpenCustomSport(null)"><i class="ph ph-plus"></i> Nouveau sport</button>
             </div>
@@ -6639,7 +6589,6 @@ function undoLast() {
   else _peaVideVoulu = true;   // annuler la toute première saisie revient à un PEA vide : voulu
   persist(false);
   renderAll();
-  updateStatus();
   _majBoutonRetour();
   showToast("\u21A9 Action " + (_estCto() ? "du CTO" : "du PEA") + " annulée", "warn");
 }
@@ -6892,7 +6841,6 @@ async function resetDef(ask) {
   _perfFullSeries = null;
   persist(false);
   renderAll();
-  updateStatus();
 }
 
 
@@ -6960,14 +6908,6 @@ function normalizeTicker(raw) {
   return "EPA:" + t;
 }
 
-/* Greeting */
-function updateGreeting() {
-  const el = document.getElementById("topbar-title");
-  if (!el) return;
-  el.textContent = "Pilote";
-}
-
-const MNS  = ["Jan","Fév","Mar","Avr","Mai","Jun","Juil","Aoû","Sep","Oct","Nov","Déc"];
 /* Palette des séries sans couleur propre (camemberts du PEA) : tons sourds de
    l'identité « Carnet », accordés au fond papier. Les couleurs portées par les
    données (secteurs, catégories, sports, domaines) restent celles choisies. */
@@ -8516,7 +8456,6 @@ function confirmDivFuture(id) {
 }
 
 function renderDividends() {
-  const now     = new Date();
   const todayS  = todayISO();
 
   // Dividendes reçus confirmés
@@ -9850,10 +9789,6 @@ async function expoAnnulerPerso(id) {
   expoRender();
 }
 /* ─── Wishlist ─── */
-function starsHtml(id, cur) {
-  return `<div class="star-row">${[1,2,3,4,5].map(n=>`<span class="star${n<=cur?" on":""}" onclick="setStars(${id},${n})">★</span>`).join("")}</div>`;
-}
-
 function setStars(id, n) {
   const w = S.wishlist.find(x=>x.id===id); if (!w) return;
   pushUndo();
@@ -10232,7 +10167,6 @@ async function applyCoursData() {
     renderPositions();
     renderWishlist();
     if (typeof pacRender === "function") pacRender();
-    updateStatus();
 
   } catch(e) {
     _coursEtat = "erreur";
@@ -10533,12 +10467,6 @@ function stopCoursRefresh() {
   if (_coursTimer) { clearInterval(_coursTimer); _coursTimer = null; }
 }
 
-
-/* ─── Status ─── */
-function updateStatus() {
-  // Le texte d'heure est géré par applyCoursData / _setCoursHealth
-  // On ne touche plus à sdot (supprimé du HTML)
-}
 
 /* ─── Toast messages ─── */
 function showToast(msg, type) {
@@ -11075,8 +11003,8 @@ const _A11Y_CLIQUABLES = ".home-card[onclick], .sp-day[onclick], .dash-note[oncl
     });
     document.querySelectorAll(".card-t:not([role])").forEach(t => { t.setAttribute("role", "heading"); t.setAttribute("aria-level", "2"); });
     document.querySelectorAll("canvas:not([role])").forEach(c => {
-      const carte = c.closest(".card, .home-card, .mc, .pa-card, .sa-card");
-      const t = carte && carte.querySelector(".card-t, .dash-card-t, .mc-lbl, .home-card-lbl, h3");
+      const carte = c.closest(".card, .home-card, .mc");
+      const t = carte && carte.querySelector(".card-t, .mc-lbl, .home-card-lbl, h3");
       c.setAttribute("role", "img");
       c.setAttribute("aria-label", "Graphique" + (t ? " : " + t.textContent.trim() : "") + ". Les chiffres sont écrits à côté.");
     });
@@ -13353,9 +13281,7 @@ function applyAccent(color) {
   style.textContent = `.btn-primary       { background:${color}; border-color:${color}; color:${surAccent}; }
                        .mkpi.accent .mkpi-lbl, .mkpi.accent .mkpi-sub, .mkpi.accent .mkpi-val { color:${surAccent}; }
                        .btn-primary:hover { background:${dark};  border-color:${dark};  }
-                       .topbar-logo       { background:${color}; }
-                       .titlebar-logo     { background:${color}; }
-                       .sidebar-item.active { background:${color}; color:#fff; }`;
+                       .titlebar-logo     { background:${color}; }`;
 }
 
 /* Couleur du texte posé sur un fond `hex` : blanc si son contraste WCAG est
@@ -13536,7 +13462,7 @@ function _setParDessus(ouvrir, ovId) {
 }
 
 /* Mes comptes et Sports (4.4.35) : les listes de leurs fenêtres (Catégories,
-   Sources, Récurrents, Mes sports, Types de séance, Routines) se modifient
+   Sources, Récurrents, Types de séance, Routines) se modifient
    directement dans les Paramètres. Un seul exemplaire de chaque liste
    (.set-corps) : il vient ici à l'ouverture de la section, et retourne dans sa
    fenêtre quand celle-ci s'ouvre ailleurs (onglet, crayon d'une séance) :
@@ -14323,7 +14249,6 @@ async function saveConfig() {
   // (qui appelle disablePinNow). Saisir des cases vides = no-op pur.
   closeOv("ov-config");
   renderPeaInfo();
-  updateGreeting();
   if (pinSaved) showToastModern("PIN enregistré (demandé au prochain démarrage)", "ok");
 }
 
@@ -14336,8 +14261,6 @@ function renderAll() {
   renderWishlist();
   renderDepots();
   renderStrat();
-  updateStatus();
-  updateGreeting();
 }
 
 /* ─── Stratégie ─── */
@@ -25189,9 +25112,6 @@ function paValeurAuto(compte, iso) {
     // Valorisation courante du PEA, celle qu'affiche la vue d'ensemble
     const pv = window._peaPv || {};
     if (pv.total != null) return pv.total;
-    if (typeof S !== "undefined" && S && typeof computeTotalValue === "function") {
-      try { const v = computeTotalValue(); if (v != null) return v; } catch (e) {}
-    }
     return null;
   }
   if (String(compte.auto || "").startsWith("cto:")) {
