@@ -57,8 +57,8 @@ Actus et Agenda sont relues à chaque ouverture (`cfgRenderModule`).
 
 * **Mes comptes et Sports réglés sur place (4.4.35)** : Arthur « reste sur sa faim »
   avec des boutons qui ouvrent une fenêtre ; il veut ajouter ou supprimer un sport,
-  changer les catégories, directement. Les listes des six fenêtres (Catégories,
-  Sources, Récurrents, Mes sports, Types de séance, Routines) sont enveloppées dans un
+  changer les catégories, directement. Les listes des cinq fenêtres (Catégories,
+  Sources, Récurrents, Types de séance, Routines) sont enveloppées dans un
   `.set-corps` (`corps-fin-cats`…) : **un seul exemplaire**, que `_setCorps(sec)` place
   dans les `[data-corps]` de la section à son ouverture, et que `_corpsDansFenetre`
   remet dans sa fenêtre quand on l'ouvre d'ailleurs (boutons de l'onglet Mes comptes,
@@ -68,6 +68,8 @@ Actus et Agenda sont relues à chaque ouverture (`cfgRenderModule`).
   `_spSport`, sans effet ailleurs (la fenêtre d'une séance le repose à l'ouverture).
   Les sous-fenêtres passent devant (9600) : `ov-sp-sport`, `ov-fin-icon` déjà,
   `ov-fin-rec-edit` depuis la 4.4.35. Listes en entier ici (plus de `max-height`).
+  La liste « Mes sports » n'a plus de fenêtre depuis le 22/12/2026 (plus rien ne
+  l'ouvrait) : elle est écrite dans la section Sports.
 * **Fenêtre d'un module ouverte depuis les Paramètres** (`_setParDessus(ouvrir, ovId)`) :
   Réglages du compte d'un CTO (jusqu'à la 4.4.34, aussi les six fenêtres ci-dessus).
   Les Paramètres s'effacent le temps qu'elle est ouverte et reviennent

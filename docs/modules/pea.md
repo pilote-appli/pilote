@@ -246,8 +246,12 @@ boutons de la ligne (modifier, supprimer) n'ouvre rien ; un glisser non plus.
 PER, rendement du dividende (`_renderPER`, `_renderYield`, via `_frNum`) et
 variations 1 semaine / 1 mois / 1 an (`vfmt`) s'écrivent à la française :
 « 17,3 », « 3,43 % », « -4,61 % », espace insécable avant « % ». Ils sortaient
-en « 17.3 », « 3.43% », « -4,61% ». L'onglet Recommandations (masqué, plus dans
-la barre latérale) garde son ancien format.
+en « 17.3 », « 3.43% », « -4,61% ».
+
+L'onglet Recommandations (score et avis des analystes sur la Wishlist) n'était plus
+ouvrable : son seul bouton vivait dans l'ancienne barre d'onglets horizontale, cachée
+depuis la barre latérale. Retiré le 22/12/2026 avec cette barre et la route
+`/analysts`, qui ne servait qu'à lui.
 
 ## Wishlist : frais des ETF
 

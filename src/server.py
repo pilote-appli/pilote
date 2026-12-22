@@ -363,11 +363,6 @@ def get_history(tickers, range_param: str = "max", stale=None, since=None):
     return result
 
 
-# ─── Avis analystes & objectifs de cours ─────────────────────────────────────
-
-ANALYSTS_CACHE_TTL = 3600 * 6   # 6h, les analystes ne bougent pas tous les jours
-_analysts_cache = {}            # {yahoo_ticker: {data, ts}}
-
 SEARCH_CACHE_TTL = 300          # 5 min — les résultats de recherche ne changent pas souvent
 _search_cache = {}              # {query_normalisee: {results, ts}}
 
@@ -1182,91 +1177,6 @@ def cotations_euro(isin: str, nom: str = "", nom2: str = "", points=None, depuis
     return resultat
 
 
-def fetch_yahoo_analysts(yahoo_ticker: str):
-    """
-    Recupere les avis analystes via le module quoteSummary de Yahoo.
-    Retourne un dict avec : targetMean, targetHigh, targetLow, targetMedian,
-    numAnalysts, recoMean (1=Strong Buy ... 5=Sell), recoKey (string).
-    Renvoie None si indisponible (ex: ETF).
-    """
-    opener, crumb = _ensure_yahoo_session()
-    if not opener or not crumb:
-        return None
-
-    for host in ("query1", "query2"):
-        try:
-            url = (
-                f"https://{host}.finance.yahoo.com/v10/finance/quoteSummary/"
-                + urllib.parse.quote(yahoo_ticker)
-                + "?modules=financialData,recommendationTrend"
-                + "&crumb=" + urllib.parse.quote(crumb)
-            )
-            with opener.open(url, timeout=10) as resp:
-                data = json.loads(resp.read().decode())
-
-            result = data.get("quoteSummary", {}).get("result")
-            if not result:
-                continue
-
-            fd = result[0].get("financialData", {}) or {}
-
-            def _v(field):
-                """Yahoo retourne souvent {raw: 12.34, fmt: '12.34', longFmt: ''}"""
-                obj = fd.get(field)
-                if isinstance(obj, dict):
-                    return obj.get("raw")
-                return obj
-
-            target_mean   = _v("targetMeanPrice")
-            target_high   = _v("targetHighPrice")
-            target_low    = _v("targetLowPrice")
-            target_median = _v("targetMedianPrice")
-            num_analysts  = _v("numberOfAnalystOpinions")
-            reco_mean     = _v("recommendationMean")
-            reco_key      = fd.get("recommendationKey")
-
-            # Si rien d'utile, on ne renvoie rien (ex: ETF)
-            if not target_mean and not num_analysts:
-                return None
-
-            return {
-                "targetMean":   target_mean,
-                "targetHigh":   target_high,
-                "targetLow":    target_low,
-                "targetMedian": target_median,
-                "numAnalysts":  num_analysts,
-                "recoMean":     reco_mean,
-                "recoKey":      reco_key,
-            }
-        except Exception as e:
-            print(f"[server] analysts/{host} KO {yahoo_ticker}: {e}", flush=True)
-            # Crumb perime (401/403) : une nouvelle session pour l'hote suivant
-            if isinstance(e, urllib.error.HTTPError) and e.code in (401, 403):
-                _oublier_session_yahoo()
-                opener, crumb = _ensure_yahoo_session()
-                if not opener or not crumb:
-                    return None
-            continue
-    return None
-
-
-def get_analysts(tickers):
-    result, now = {}, time.time()
-    for tk in tickers:
-        ytk = to_yahoo(tk)
-        with _lock:
-            cached = _analysts_cache.get(ytk)
-            if cached and (now - cached["ts"]) < ANALYSTS_CACHE_TTL:
-                result[tk] = cached["data"]
-                continue
-        data = fetch_yahoo_analysts(ytk)
-        if data is not None:
-            with _lock:
-                _analysts_cache[ytk] = {"data": data, "ts": now}
-            result[tk] = data
-    return result
-
-
 # ─── Hydratation du cache depuis pea_data.json (mode hors-ligne) ─────────────
 
 def hydrate_cache(prices_cache: dict, history_cache: dict) -> None:
@@ -1536,13 +1446,6 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             stale = []   # rendus depuis le cache faute de Yahoo
             history = get_history(tickers, range_param=range_p, stale=stale, since=since)
             return self._json(200, {"ok": True, "history": history, "stale": stale})
-
-        if parsed.path == "/analysts":
-            raw = params.get("tickers", [""])[0]
-            if not raw.strip():
-                return self._json(400, {"error": "Parametre tickers manquant"})
-            tickers = [t.strip() for t in raw.split(",") if t.strip()]
-            return self._json(200, {"ok": True, "analysts": get_analysts(tickers)})
 
         if parsed.path == "/sparkline":
             raw = params.get("tickers", [""])[0]

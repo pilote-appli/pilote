@@ -363,7 +363,7 @@ et Tâches après le tableau de bord (`grep -n "window.goTab = function"`). Ils 
   (`max` n'est jamais demandé tel quel à Yahoo, qui le rend par semaine ou par mois :
   voir `docs/modules/pea.md`, « Courbe au jour près »)
   (ranges : 1mo, 3mo, 6mo, ytd, 1y, 2y, 5y, 10y, max)
-* `GET /sparkline`, `/keystats`, `/analysts`, `/search`, `/ping`
+* `GET /sparkline`, `/keystats`, `/search`, `/ping`
 * `GET /users` → liste des utilisateurs (+ `hasPin`)
 * `GET /pin/required`, `/pin/set`, `/pin/check` — tous avec `?user=<slug>` optionnel
 * `GET /scan-orphan-data` → candidats de récupération (installations extérieures)
