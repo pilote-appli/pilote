@@ -106,7 +106,8 @@ chemin confiné dans le dossier. Deux différences :
   des petits envois (`disable_nagle_algorithm`). Avec une connexion par fichier, le
   dernier script s'exécutait à 1,68 s au lieu de 0,74 s. Mesuré sur le PC d'Arthur le
   22/12/2026 (Edge neuf à chaque fois, médianes, versions alternées) : 0,82 s avant
-  le découpage, 1,03 s après. Ne pas revenir à HTTP/1.0 pour ces fichiers.
+  le découpage, 1,03 s après ; accueil affiché (vrai serveur, données de Brice) :
+  1,35 s avant, 1,57 s après. Ne pas revenir à HTTP/1.0 pour ces fichiers.
 
 ## Ménage fait avant le découpage (22/12/2026)
 
