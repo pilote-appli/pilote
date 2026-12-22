@@ -33,8 +33,10 @@ DEPENDANCES = ", ".join([
 ])
 # Le trousseau lui-meme (sans lui, Pilote refuse d'enregistrer un code) et
 # udisks2 (ejection des cles USB) : presents sur un bureau, pas forcement
-# dans le Linux d'un Chromebook
-RECOMMANDES = "gnome-keyring, udisks2"
+# dans le Linux d'un Chromebook. python3-cryptography lit les PDF de banque
+# chiffres en AES : pas dans DEPENDANCES, une mise a jour par Pilote echouerait
+# si apt ne le trouvait pas (liste de paquets perimee)
+RECOMMANDES = "gnome-keyring, udisks2, python3-cryptography"
 
 LANCEUR = """#!/bin/sh
 # Pilote : lance l'app avec le Python du systeme (docs/linux.md)

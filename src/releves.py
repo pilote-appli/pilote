@@ -207,6 +207,7 @@ def texte_pdf(data: bytes, mode: str = "plain") -> str:
     sur la page (lignes reconstituees d'apres les positions), utile quand le
     document ecrit ses colonnes l'une apres l'autre."""
     from pypdf import PdfReader   # bibliothèque ajoutée en 4.4.3 (requirements.txt)
+    from pypdf.errors import DependencyError
     lecteur = PdfReader(io.BytesIO(data))
     if lecteur.is_encrypted:
         try:
@@ -218,6 +219,8 @@ def texte_pdf(data: bytes, mode: str = "plain") -> str:
     for p in lecteur.pages:
         try:
             pages.append(p.extract_text(extraction_mode=mode) or "")
+        except DependencyError:    # AES sans `cryptography` : dit par lire_pdf
+            raise
         except Exception:
             pages.append("")
     return _norm_texte("\n".join(pages))
@@ -991,7 +994,12 @@ def lire_pdf(data: bytes, nom: str = "") -> dict:
     rien. Certaines banques ecrivent tous les libelles d'un tableau, puis
     toutes les valeurs : « Quantité » et « 10 » ne sont alors plus cote a cote
     dans le premier texte, mais le sont dans le second."""
-    t = texte_pdf(data)
+    from pypdf.errors import DependencyError
+    try:
+        t = texte_pdf(data)
+    except DependencyError:    # Linux seulement : ailleurs, `cryptography` est dans l'app
+        return {"ok": False, "erreur": "PDF protégé : installe le paquet python3-cryptography pour que Pilote "
+                                       "puisse le lire, puis relance Pilote"}
     if not t.strip():
         return {"ok": False, "erreur": "aucun texte dans ce PDF (document scanné ou photo) : "
                                        "Pilote ne lit que les PDF téléchargés depuis l'espace client"}

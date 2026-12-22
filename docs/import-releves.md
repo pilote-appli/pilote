@@ -463,13 +463,35 @@ Yahoo (`_vers_eur`, cache par devise et date le temps d'une lecture).
   d'ordre) : absente pour tous les autres, et `ctoImportValider` ne pose rien sans
   elle. Vente cochée au-delà des parts du prêt (achats cochés du même import
   compris) : import refusé, comme `prVentePretOk`.
-* Vérifié le 12/10/2026 sur une copie de ses données (banc d'essai) : PEA, 5 PDF
-  Fortuneo fabriqués (achat de 2 titres, taxe, dividende, liquidités, et l'achat
-  Saint-Gobain du 10/03/2025 qu'il avait saisi à la main) → 2 ordres frais et
-  taxe compris (Crédit Agricole 5 083,45 €), 7 versements (22 000 €), 1 dividende,
-  Saint-Gobain « déjà dans Pilote » ; Retour : PEA identique ; second import : 0.
+* Vérifié le 12/10/2026 au banc d'essai : PEA, 5 PDF Fortuneo fabriqués (achat de
+  2 titres, taxe, dividende, liquidités, et un achat déjà saisi à la main) →
+  2 ordres frais et taxe compris, 7 versements, 1 dividende, l'achat déjà saisi
+  « déjà dans Pilote » ; Retour : PEA identique ; second import : 0.
 
-## Dépendance pypdf (retirée)
+## PDF protégés (22/12/2026)
 
-pypdf servait à lire les PDF jusqu'à la 4.4.36. Retirée avec eux (30/10/2026) :
-plus dans `requirements.txt`, ni dans les `hiddenimports` des deux specs.
+Une banque peut chiffrer ses PDF pour interdire de les modifier : ils s'ouvrent
+sans mot de passe, et Pilote doit les lire.
+
+* pypdf déchiffre le RC4 seul, mais demande **`cryptography`** pour l'AES. Elle
+  manquait dans `requirements.txt` : tout marchait sur le poste d'Arthur, qui
+  l'avait par ailleurs, et l'app distribuée répondait « cryptography>=3.1 is
+  required for AES algorithm ». **Même piège que `ocr_win.ps1`.** Ajoutée à
+  `requirements.txt` ; PyInstaller la prend seul, en suivant pypdf. Coût :
+  environ 11 Mo installés, 4 Mo de téléchargement.
+* `PILOTE_DIAG` écrit `[module] pypdf._crypt_providers._cryptography OK` quand
+  elle est bien dans l'app.
+* Linux : `python3-cryptography` du système, paquet recommandé
+  (`docs/linux.md`). Absent, `lire_pdf` dit de l'installer.
+* Un PDF qui demande vraiment un mot de passe reste refusé, avec le message
+  « protégé par un mot de passe ».
+* Tests : `test_pdf_protege_sans_mot_de_passe` et `test_pdf_avec_mot_de_passe`
+  (RC4, AES-128, AES-256). La CI n'installe que `requirements.txt` : ils
+  échouent si la bibliothèque en disparaît. `build-windows.yml` et `release.yml`
+  vérifient aussi que `_internal/cryptography` est dans l'app fabriquée.
+
+## Dépendance pypdf (gardée)
+
+Retirée avec les PDF pendant la préparation de la 4.4.37 (30/10/2026), puis
+remise avec eux avant la publication : dans `requirements.txt` et dans les
+`hiddenimports` des deux specs.

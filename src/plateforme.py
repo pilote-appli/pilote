@@ -214,6 +214,7 @@ def html_vers_pdf(html: str, chemin_pdf: str, largeur: int = 420) -> bool:
     """Ecrit `html` en PDF de pages de `largeur` px, a la proportion d'un
     ecran de telephone. Les polices de Pilote (ui/vendor) sont reprises depuis le disque.
     False sans navigateur ou en cas d'echec, sans lever d'exception."""
+    import shutil
     import tempfile
     from pathlib import Path
     exe = _chromium()
@@ -229,24 +230,31 @@ def html_vers_pdf(html: str, chemin_pdf: str, largeur: int = 420) -> bool:
     hauteur = round(largeur * 2532 / 1170)   # ecran d'iPhone, 19,5/9
     html = html.replace("</body>", f"<style>@page{{size:{largeur}px {hauteur}px;margin:0}}"
                         "</style></body>", 1)
+    # Pas TemporaryDirectory : Edge garde parfois un fichier ouvert un instant
+    # de plus, et son echec a effacer le dossier faisait repondre False alors
+    # que le PDF etait ecrit. Ce qui reste part au menage (_menage_webview_temp)
+    tmp = ""
     try:
-        with tempfile.TemporaryDirectory(prefix="pilote-pdf-") as tmp:
-            source = Path(tmp) / "page.html"
-            source.write_text(html, encoding="utf-8")
-            sortie = Path(tmp) / "page.pdf"
-            drapeaux = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-first-run",
-                            "--no-pdf-header-footer", f"--user-data-dir={Path(tmp) / 'profil'}",
-                            f"--window-size={largeur},900", "--virtual-time-budget=4000",
-                            f"--print-to-pdf={sortie}", source.as_uri()],
-                           timeout=60, capture_output=True, creationflags=drapeaux)
-            if not sortie.is_file() or sortie.stat().st_size < 1000:
-                return False
-            Path(chemin_pdf).parent.mkdir(parents=True, exist_ok=True)
-            Path(chemin_pdf).write_bytes(sortie.read_bytes())
-            return True
+        tmp = tempfile.mkdtemp(prefix="pilote-pdf-")
+        source = Path(tmp) / "page.html"
+        source.write_text(html, encoding="utf-8")
+        sortie = Path(tmp) / "page.pdf"
+        drapeaux = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-first-run",
+                        "--no-pdf-header-footer", f"--user-data-dir={Path(tmp) / 'profil'}",
+                        f"--window-size={largeur},900", "--virtual-time-budget=4000",
+                        f"--print-to-pdf={sortie}", source.as_uri()],
+                       timeout=60, capture_output=True, creationflags=drapeaux)
+        if not sortie.is_file() or sortie.stat().st_size < 1000:
+            return False
+        Path(chemin_pdf).parent.mkdir(parents=True, exist_ok=True)
+        Path(chemin_pdf).write_bytes(sortie.read_bytes())
+        return True
     except Exception:
         return False
+    finally:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 # ─── Mac : pont JS <-> Python de pywebview sans eval ──────────────────────────
