@@ -1,5 +1,6 @@
 """PDF du bilan (plateforme.html_vers_pdf) et menage du dossier temporaire au
 demarrage (app._menage_webview_temp). Dossiers fictifs, aucun navigateur lance."""
+import importlib.util
 import os
 import shutil
 import sys
@@ -39,6 +40,7 @@ class Menage(unittest.TestCase):
         self.assertTrue(rendu)
         self.assertTrue(os.path.isfile(pdf))
 
+    @unittest.skipUnless(importlib.util.find_spec("webview"), "pywebview absent (Python 3.8 nu de build-windows.yml)")
     def test_menage_au_demarrage(self):
         import app
         vieux = time.time() - 3 * 86400
