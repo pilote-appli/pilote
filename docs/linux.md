@@ -113,7 +113,10 @@ couvrir aussi les Chromebooks, qui font tourner Linux.
 * Dépendances : `python3 (>= 3.9)` (pypdf 6), `python3-gi`, `gir1.2-gtk-3.0`,
   `gir1.2-webkit2-4.1 | gir1.2-webkit2-4.0`, `python3-pil`, `libsecret-tools`,
   `libnotify-bin`, `xdg-utils`, `ca-certificates`. Recommandés :
-  `gnome-keyring`, `udisks2`.
+  `gnome-keyring`, `udisks2`, `python3-cryptography` (PDF de banque chiffrés en
+  AES : `docs/import-releves.md`, « PDF protégés »). Ce dernier n'est pas
+  obligatoire exprès : la mise à jour par Pilote n'installe pas les recommandés,
+  et une dépendance qu'apt ne trouverait pas la ferait échouer.
 * Pillow vient du système : 9.0 sur Ubuntu 22.04. `Image.Resampling` (Pillow
   9.1) n'est utilisé que par `appicon.py`, qui ne tourne pas sous Linux.
 * **Ne pas renommer `Pilote_Linux.deb`** : la future mise à jour (étape 5) le

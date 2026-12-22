@@ -3,6 +3,7 @@ Degiro et avis Keytrade (PDF). Données inventées, au format des vrais
 documents (exemples d'Export-To-Ghostfolio et de Portfolio Performance).
 Sans internet : les conversions passent par un faux cours de change."""
 import base64
+import io
 import os
 import sys
 import unittest
@@ -117,6 +118,43 @@ Keytrade Bank, succursale belge d'Arkéa Direct Bank SA (France)"""
         o = releves.lire_texte_pdf(t)["operations"][0]
         self.assertEqual((o["type"], o["date"], o["isin"], o["qty"], o["cours"], o["montant"], o["frais"], o["taxe"]),
                          ("Achat", "2021-12-13", "BE0000000005", 20.0, 74.5, 1490.0, 7.5, 5.22))
+
+    def _protege(self, algorithme, mdp=""):
+        """Le relevé Degiro ci-dessus en vrai PDF, interdit de modification
+        (mot de passe du propriétaire) et chiffré par `algorithme`."""
+        from pypdf import PdfWriter
+        from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+        lignes = "".join("(%s) Tj T*\n" % l.replace("(", r"\(").replace(")", r"\)") for l in self.DEGIRO.splitlines())
+        contenu = DecodedStreamObject()
+        contenu.set_data(("BT /F1 8 Tf 12 TL 20 700 Td\n" + lignes + "ET").encode("cp1252"))
+        w = PdfWriter()
+        page = w.add_blank_page(842, 842)
+        police = DictionaryObject({NameObject("/" + c): NameObject("/" + v) for c, v in (
+            ("Type", "Font"), ("Subtype", "Type1"), ("BaseFont", "Helvetica"), ("Encoding", "WinAnsiEncoding"))})
+        page[NameObject("/Resources")] = DictionaryObject(
+            {NameObject("/Font"): DictionaryObject({NameObject("/F1"): police})})
+        page[NameObject("/Contents")] = w._add_object(contenu)
+        w.encrypt(mdp, "proprietaire", algorithm=algorithme)
+        sortie = io.BytesIO()
+        w.write(sortie)
+        return releves.lire([{"nom": "releve.pdf", "b64": base64.b64encode(sortie.getvalue()).decode()}])
+
+    def test_pdf_protege_sans_mot_de_passe(self):
+        # L'AES demande `cryptography` à pypdf : absente de l'app jusqu'à la 4.4.92
+        for algorithme in ("RC4-128", "AES-128", "AES-256"):
+            with self.subTest(algorithme):
+                r = self._protege(algorithme)
+                self.assertEqual(r["documents"], [{"nom": "releve.pdf", "banque": "Degiro", "operations": 5}])
+
+    def test_pdf_avec_mot_de_passe(self):
+        for algorithme in ("RC4-128", "AES-128", "AES-256"):
+            with self.subTest(algorithme):
+                self.assertIn("protégé par un mot de passe", self._protege(algorithme, "secret")["documents"][0]["erreur"])
+
+    def test_linux_sans_cryptography(self):
+        from pypdf.errors import DependencyError
+        with mock.patch("pypdf._encryption.CryptAES.decrypt", side_effect=DependencyError("AES")):
+            self.assertIn("python3-cryptography", self._protege("AES-128")["documents"][0]["erreur"])
 
 
 if __name__ == "__main__":

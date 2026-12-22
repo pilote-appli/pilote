@@ -48,7 +48,8 @@ jobs:
         shell: pwsh
         run: |
           foreach ($f in "dist/Pilote/Pilote.exe", "dist/Pilote/_internal/ocr_win.ps1",
-                         "dist/Pilote/_internal/ui/vendor", "dist/Pilote/_internal/nouveautes.json") {
+                         "dist/Pilote/_internal/ui/vendor", "dist/Pilote/_internal/nouveautes.json",
+                         "dist/Pilote/_internal/cryptography") {
             if (-not (Test-Path $f)) { Write-Output "::error title=Bundle::$f absent"; exit 1 }
           }
 

@@ -24,10 +24,10 @@ Stack : Python + pywebview (fenêtre native avec UI HTML/CSS/JS ; 4.4.1 sous Win
 6.2.1 sur Mac), PyInstaller pour compiler en .exe et en Pilote.app, Inno Setup pour le
 Setup.exe, GitHub Actions pour build + release.
 
-**Version actuelle : 4.4.58**
+**Version actuelle : 4.4.93** (la vraie : `APP_VERSION` dans `src/app.py`)
 (l'app s'appelait « Suivi PEA » jusqu'à la 4.1.0, le dossier du dépôt jusqu'à la 4.1.1)
 
-Dépôt : `C:\Users\Arthur\Desktop\Pilote` — branche `main`, remote
+Dépôt : `C:\Users\Arthur\Documents\GitHub\Pilote` — branche `main`, remote
 `github.com/pilote-appli/pilote` (organisation GitHub de Pilote, depuis le 10/11/2026 ;
 avant : `arthur-soulard/arthurpilote.github.com`, que GitHub redirige vers la nouvelle
 adresse : ne JAMAIS recréer un dépôt de ce nom sur le compte perso, la redirection en
@@ -47,6 +47,8 @@ Pilote/
 │   ├── pret.py         # Module « Prêt », nom libre (pret.json)
 │   ├── cto.py          # Module « CTO »           (cto.json) : comptes-titres + lecture du CSV Trade Republic
 │   ├── releves.py      # Import des relevés de banque (PDF, CSV, Excel, XML) pour le PEA et les CTO
+│   ├── budget_captures.py # Captures d'écran d'une appli de banque -> opérations de Mes comptes
+│   ├── balances.py     # Exports des balances connectées (Withings, Zepp…) pour Santé
 │   ├── releves_crypto.py # Exports des plateformes crypto (Binance, Coinbase, Kraken…) pour la section Crypto
 │   ├── titres_connus.py # Catalogue des titres (ISIN, nom -> ticker) pour l'import (docs/import-releves.md)
 │   ├── titres_listes.py # ~6 400 titres Euronext + Xetra (généré par `python tests/generer_titres.py`)
@@ -74,7 +76,7 @@ Pilote/
 │   ├── notifications.py
 │   ├── plateforme.py   # Ce qui diffère entre Windows et Mac (docs/mac.md)
 │   └── ui/
-│       ├── index.html  # TOUTE l'UI (HTML + CSS + JS dans un seul fichier, ~24 000 lignes)
+│       ├── index.html  # TOUTE l'UI (HTML + CSS + JS dans un seul fichier, ~34 000 lignes)
 │       └── vendor/     # Chart.js, polices woff2 (drapeaux compris), icônes Phosphor : servis en local (aucun CDN)
 ├── build/
 │   ├── installer.iss   # Script Inno Setup utilisé par la CI (AppVersion à bumper)
@@ -86,7 +88,7 @@ Pilote/
 ├── .github/workflows/  # release.yml (publication), build-windows.yml et build-mac.yml (tests de la branche mac)
 ├── tests/              # donnees_exemple.py (Brice), lire_tests.py, ecrans.txt, verifier_release.py, test_*.py
 ├── THIRD-PARTY-NOTICES.txt # licences des composants embarques (dans l'exe, l'app Mac et le Setup)
-└── requirements.txt    # pywebview, pyinstaller, win10toast + setuptools<81, pillow, pypdf, pyobjc-framework-Vision (Mac)
+└── requirements.txt    # pywebview, pyinstaller, win10toast + setuptools<81, pillow, pypdf + cryptography, pyobjc-framework-Vision (Mac)
 ```
 
 En dev, `Donnees` à la racine du dépôt est un lien symbolique vers le dossier de
@@ -447,7 +449,7 @@ n'existent plus.
 
 ## Conventions de code
 
-* Tout l'UI vit dans `index.html` (~24 000 lignes). Les modules annexes sont des blocs
+* Tout l'UI vit dans `index.html` (~34 000 lignes). Les modules annexes sont des blocs
   JS autonomes en fin de fichier, préfixés (`fin*`, `sp*`, `pr*`, `sa*`, `pa*`, `ac*`,
   `cto*`, `dash*`, `sv*`, `home*`, `ag*`, `ga*`, `tc*` ; `rg*` pour la recherche Ctrl+K, `an*` pour
   le bilan de l'année), avec leur propre patch de `goTab`. **Ordre des patchs :

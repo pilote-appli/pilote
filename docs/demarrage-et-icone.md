@@ -241,4 +241,6 @@ WebView2 reçoit un dossier fixe (`%TEMP%\pilote_webview2`, `webview.start(stora
 en mode privé comme avant : sans lui, pywebview en créait un neuf dans `%TEMP%`
 à chaque lancement sans jamais l'effacer (112 dossiers sur le PC d'Arthur).
 `_menage_webview_temp()` efface en arrière-plan ces anciens dossiers (`tmp*`
-contenant seulement `EBWebView`, inchangés depuis 2 jours).
+contenant seulement `EBWebView`, inchangés depuis 2 jours), et depuis la
+4.4.93 ceux du PDF du bilan (`pilote-pdf-*`, 46 dossiers et 32 Mo sur le PC
+d'Arthur) : fermer Pilote pendant sa fabrication les laissait là.

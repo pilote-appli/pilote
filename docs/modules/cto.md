@@ -232,7 +232,7 @@ essais du 11/10 avaient porté sur un fichier construit. Ce qui différait :
   hors `amount`. Elle s'ajoute aux frais de la transaction (PRU, investi,
   carte « Frais cumulés ») et reste aussi dans `taxe` (comparaison à la grille).
 * **Ordre en plusieurs morceaux** : même titre, même sens, même instant, même
-  cours → fusionnés (5 + 0,94972 parts le 13/05/2026, 1 € de frais en tout).
+  cours → fusionnés, les frais comptés une seule fois.
 * **Division** : deux lignes `CORPORATE_ACTION`/`SPLIT` à la même seconde,
   l'ancienne ligne en parts négatives, la nouvelle en positives, sans prix,
   ici avec un **nouvel ISIN** (ETP argent x3 de WisdomTree, IE00B7XD2195 →

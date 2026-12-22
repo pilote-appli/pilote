@@ -11,6 +11,26 @@ restent dans `CLAUDE.md` (« Le serveur local n'est PAS un endroit privé »).
 | c | Un autre programme du PC lit `/data` pendant que Pilote tourne | **Fait** (12/11/2026) : jeton demandé au pont |
 | d | Revue du code | **Faite** : une faille corrigée (`/pin/set`, `docs/utilisateurs-et-pin.md`, « Revue du 09/11/2026 ») |
 
+## Bibliothèques : mise à jour du 22/12/2026
+
+Pillow (images) et pypdf (PDF) ouvrent les fichiers importés : ce sont les deux
+bibliothèques à garder à jour. Avis de la base publique OSV relus le 22/12/2026 :
+
+* **Pillow 12.3.0 → 13.0.0** : il ne reste qu'un avis ouvert (CVE-2026-137940,
+  `ImageMath`), publié le jour même et sans correctif : Pilote n'utilise pas
+  `ImageMath`.
+* **pypdf 6.19.0 → 6.21.4** : aucun avis connu. Pas la 7 : elle demande Python
+  3.10, et le paquet Linux accepte la 3.9 (`docs/linux.md`).
+* Pillow 13 demande Python 3.11, celui de la CI. Le poste de développement, en
+  3.8, garde les anciennes ; sous Linux, Pillow vient du système.
+* Comparé avant/après sur des fichiers fictifs, en Python 3.12 sous Windows :
+  icônes et images identiques au pixel près, mêmes mesures Santé, mêmes captures
+  de banque, mêmes opérations lues dans les PDF ; l'exe fabriqué démarre.
+* **cryptography 51.0.1, ajoutée** pour les PDF chiffrés en AES
+  (`docs/import-releves.md`, « PDF protégés ») : aucun avis connu. Elle embarque
+  OpenSSL : à garder à jour comme les deux autres. Sous Linux, elle vient du
+  système. Pilote ne s'en sert que par pypdf, jamais pour ses propres données.
+
 ## d. Revue du 09/11/2026
 
 Relu : les trois verrous du serveur (`_guard` : Host, Origin, jeton comparé par

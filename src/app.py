@@ -77,7 +77,7 @@ import splash
 
 
 APP_NAME    = "Pilote"
-APP_VERSION = "4.4.92"
+APP_VERSION = "4.4.93"
 SINGLE_INSTANCE_PORT = 50317          # port arbitraire pour le verrou single-instance
 WINDOW_DEFAULT_SIZE  = (1280, 800)
 WINDOW_MIN_SIZE      = (960, 640)
@@ -1595,7 +1595,8 @@ def reveal_main_window(origine: str = "delai") -> None:
 def _menage_webview_temp() -> None:
     """Efface, en arriere-plan, les dossiers WebView2 laisses dans %TEMP% par
     les versions d'avant la 4.4.21 : un dossier tmp* qui ne contient que
-    EBWebView et n'a pas bouge depuis 2 jours."""
+    EBWebView et n'a pas bouge depuis 2 jours. Et ceux du PDF du bilan
+    (plateforme.html_vers_pdf), restes si Pilote a ete ferme en le fabriquant."""
     def menage():
         import shutil, time as _t
         racine = tempfile.gettempdir()
@@ -1603,8 +1604,8 @@ def _menage_webview_temp() -> None:
             for nom in os.listdir(racine):
                 d = os.path.join(racine, nom)
                 try:
-                    if (nom.startswith("tmp") and os.path.isdir(d)
-                            and os.listdir(d) == ["EBWebView"]
+                    if (os.path.isdir(d) and (nom.startswith("pilote-pdf-")
+                                              or nom.startswith("tmp") and os.listdir(d) == ["EBWebView"])
                             and _t.time() - os.path.getmtime(d) > 2 * 86400):
                         shutil.rmtree(d, ignore_errors=True)
                 except Exception:
@@ -1933,7 +1934,7 @@ def main() -> int:
             _t.sleep(16)                  # apres l'echantillonneur du demarrage
             # D'abord les bibliotheques importees a la demande : bien embarquees
             # dans l'app ? (meme piege qu'ocr_win.ps1 : tout marche en dev)
-            for mod in ("pypdf", "PIL.Image"):
+            for mod in ("pypdf", "pypdf._crypt_providers._cryptography", "PIL.Image"):
                 try:
                     __import__(mod)
                     print(f"[module] {mod} OK", flush=True)
