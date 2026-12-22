@@ -53,6 +53,21 @@ class Interface(unittest.TestCase):
         poses = {p.relative_to(UI).as_posix() for d in ("css", "js") for p in (UI / d).glob("*")}
         self.assertEqual(poses, {f for f in CHARGES if not f.startswith("vendor/")})
 
+    def test_scripts(self):
+        """Mode strict partout, démarrage en dernier, et aucun nom défini deux
+        fois au premier niveau : un « let » en double empêche tout le second
+        fichier de se charger, une fonction en double remplace la première."""
+        scripts = [f for f in CHARGES if f.startswith("js/")]
+        self.assertEqual(scripts[-1], "js/demarrage.js")
+        ou = {}
+        for f in scripts:
+            texte = (UI / f).read_text(encoding="utf-8")
+            self.assertRegex(texte, r'\A/\*[^\n]*\*/\n"use strict";\n', f)
+            for nom in re.findall(r"^(?:async function|function\*?|let|const|var|class) +([\w$]+)", texte, re.M):
+                ou.setdefault(nom, []).append(f)
+        self.assertGreater(len(ou), 1000)
+        self.assertEqual({n: f for n, f in ou.items() if len(f) > 1}, {})
+
     def test_hors_de_ses_dossiers_rien_n_est_servi(self):
         for chemin in ("/css/../index.html", "/css/..%2findex.html", "/css/../../server.py",
                        "/css/", "/css/pilote.txt", "/ui/index.html"):
