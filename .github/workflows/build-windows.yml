@@ -67,11 +67,12 @@ jobs:
           # Les pieges de CLAUDE.md : sans ces fichiers, tout marche en dev et
           # rien dans l'exe
           foreach ($f in "dist/Pilote/Pilote.exe", "dist/Pilote/_internal/ocr_win.ps1",
+                         "dist/Pilote/_internal/ui/css/pilote.css",
                          "dist/Pilote/_internal/ui/vendor", "dist/Pilote/_internal/nouveautes.json",
                          "dist/Pilote/_internal/cryptography") {
             if (-not (Test-Path $f)) { Write-Output "::error title=Bundle::$f absent"; exit 1 }
           }
-          Write-Output "::notice title=Bundle::exe, ocr_win.ps1, ui/vendor, nouveautes.json et cryptography presents"
+          Write-Output "::notice title=Bundle::exe, ocr_win.ps1, interface, ui/vendor, nouveautes.json et cryptography presents"
 
       - name: Launch and check
         shell: pwsh

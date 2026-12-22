@@ -102,6 +102,11 @@ TOKEN_HEADER   = "X-Pilote-Token"
 # recoit le jeton) et le health check, qui ne divulgue rien.
 _PUBLIC_PATHS = {"/", "/index.html", "/ping"}
 
+# Les fichiers de l'interface, a cote d'index.html : son style, ses scripts, et
+# les composants embarques (Chart.js, polices, icones). Un dossier de plus se
+# declare ici et dans les « datas » de pilote.spec et pilote-mac.spec.
+_UI_DIRS = ("/css/", "/vendor/")
+
 # Un GET same-origin n'envoie pas d'Origin ; WebView2 en ajoute parfois un
 # pointant sur notre propre origine. Les deux sont acceptes, rien d'autre.
 def _own_origins() -> set:
@@ -1396,7 +1401,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             return False
 
         # 3. Jeton de session pour tout ce qui touche aux donnees.
-        if path in _PUBLIC_PATHS or path.startswith("/vendor/"):
+        if path in _PUBLIC_PATHS or path.startswith(_UI_DIRS):
             # Le navigateur charge <script src> et <link href> lui-meme : ces
             # requetes ne passent pas par le wrapper fetch et n'ont donc pas
             # le jeton. Ces fichiers sont publics et ne contiennent aucune
@@ -1606,12 +1611,13 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             except Exception as e:
                 return self._json(500, {"ok": False, "error": str(e)})
 
-        # Ressources locales (Chart.js, polices) : liste blanche d'extensions,
-        # chemin resolu et confine sous ui/vendor. Rien d'autre du disque
+        # Style et scripts de l'interface, Chart.js, polices : liste blanche
+        # d'extensions, chemin resolu et confine sous son dossier. Rien d'autre du disque
         # n'est servi — ce serveur ne doit jamais devenir un explorateur de
         # fichiers pour une page qui aurait obtenu le jeton.
-        if parsed.path.startswith("/vendor/"):
-            return self._serve_vendor(parsed.path[len("/vendor/"):])
+        if parsed.path.startswith(_UI_DIRS):
+            dossier, rel = parsed.path[1:].split("/", 1)
+            return self._serve_ui(dossier, rel)
 
         if parsed.path.startswith("/actus/mail/"):
             return self._serve_mail(parsed.path[len("/actus/mail/"):],
@@ -1638,19 +1644,19 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
         self._json(404, {"error": "Not found"})
 
-    _VENDOR_TYPES = {
+    _UI_TYPES = {
         ".js":    "application/javascript; charset=utf-8",
         ".css":   "text/css; charset=utf-8",
         ".woff2": "font/woff2",
     }
 
-    def _serve_vendor(self, rel: str):
+    def _serve_ui(self, dossier: str, rel: str):
         import pathlib
-        root = pathlib.Path(_html_file_path).parent / "vendor" if _html_file_path else None
+        root = pathlib.Path(_html_file_path).parent / dossier if _html_file_path else None
         if root is None:
             return self._json(404, {"error": "Not found"})
         ext = pathlib.PurePosixPath(rel).suffix.lower()
-        ctype = self._VENDOR_TYPES.get(ext)
+        ctype = self._UI_TYPES.get(ext)
         if not ctype:
             return self._json(404, {"error": "Not found"})
         try:
@@ -1669,8 +1675,10 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self._sec_headers()
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        # Fige pour la duree de la session : ces fichiers ne bougent qu'au build
-        self.send_header("Cache-Control", "public, max-age=86400")
+        # vendor/ ne bouge presque jamais : garde un jour (?v= dans index.html).
+        # css/ et js/ changent a chaque version et vont ensemble : jamais gardes,
+        # comme la page, sinon une mise a jour melangerait deux versions
+        self.send_header("Cache-Control", "public, max-age=86400" if dossier == "vendor" else "no-store")
         self.end_headers()
         self.wfile.write(body)
 
@@ -1730,7 +1738,13 @@ def _find_free_port(start: int = DEFAULT_PORT, attempts: int = 50) -> int:
     raise RuntimeError(f"Aucun port libre entre {start} et {start + attempts}")
 
 
-class _ServeurMac(http.server.ThreadingHTTPServer):
+class _Serveur(http.server.ThreadingHTTPServer):
+    # La page charge une cinquantaine de fichiers d'un coup : la file d'attente
+    # par defaut (5 connexions) pourrait en refuser
+    request_queue_size = 64
+
+
+class _ServeurMac(_Serveur):
     """Mac : le meme serveur, sans socket.getfqdn() au demarrage.
 
     HTTPServer.server_bind cherche le nom de la machine (getfqdn). Sur macOS 15,
@@ -1758,7 +1772,7 @@ def start_server(html_path=None) -> int:
         return _server_port  # deja demarre
 
     _server_port = _find_free_port(DEFAULT_PORT)
-    classe = _ServeurMac if sys.platform == "darwin" else http.server.ThreadingHTTPServer
+    classe = _ServeurMac if sys.platform == "darwin" else _Serveur
     _server_instance = classe((HOST, _server_port), _Handler)
     _server_thread = threading.Thread(
         target=_server_instance.serve_forever,

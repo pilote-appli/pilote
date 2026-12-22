@@ -41,6 +41,7 @@ a = Analysis(
     binaries=[],
     datas=[
         (str(SRC / "ui" / "index.html"), "ui"),
+        (str(SRC / "ui" / "css"),        "ui/css"),
         (str(SRC / "ui" / "vendor"),     "ui/vendor"),
         # Fiches des versions, lues par updater.historique() : meme piege
         (str(SRC / "nouveautes.json"),   "."),

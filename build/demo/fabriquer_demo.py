@@ -11,8 +11,8 @@ Ce script :
 2. démarre le vrai serveur local de cette copie, ouvre l'interface dans Edge
    (Playwright) et passe sur chaque onglet : chaque réponse du serveur et
    chaque lecture du pont sont notées ;
-3. écrit la démo dans <dossier> : index.html (avec demo.js en tête), vendor/,
-   demo-donnees.js.
+3. écrit la démo dans <dossier> : index.html (avec demo.js en tête), css/, js/,
+   vendor/, demo-donnees.js.
 
 Les cours et les courbes sont ceux du jour de la fabrication : la refaire à
 chaque version garde la démo à jour.
@@ -154,14 +154,40 @@ def verifier_cours(requetes):
     raise SystemExit("ARRET : aucun cours de bourse lu, la demo serait vide")
 
 
+def adresses_relatives(texte, vendor="vendor/"):
+    """vendor/ à côté de la page, plus à la racine du serveur."""
+    texte = texte.replace("${location.origin}/vendor/", "${new URL('vendor/', location.href).href}")
+    return re.sub(r'(["\'`(])/vendor/', lambda m: m.group(1) + vendor, texte)
+
+
+def copier_interface(ui, sortie):
+    """css/ et js/, avec les adresses de vendor/ corrigées. Une version d'avant
+    le découpage (22/12/2026) ne les a pas : tout est dans sa page."""
+    for dossier, vendor in (("css", "../vendor/"), ("js", "vendor/")):   # css : relatif à la feuille
+        cible = os.path.join(sortie, dossier)
+        if os.path.isdir(cible):
+            shutil.rmtree(cible)
+        if not os.path.isdir(os.path.join(ui, dossier)):
+            continue
+        os.makedirs(cible)
+        for nom in sorted(os.listdir(os.path.join(ui, dossier))):
+            with open(os.path.join(ui, dossier, nom), encoding="utf-8") as f:
+                texte = adresses_relatives(f.read(), vendor)
+            with open(os.path.join(cible, nom), "w", encoding="utf-8", newline="\n") as f:
+                f.write(texte)
+
+
 def ecrire_demo(tmp, sortie, methodes, pont, requetes):
+    import app
     verifier_cours(requetes)
     os.makedirs(sortie, exist_ok=True)
-    with open(os.path.join(tmp, "src", "ui", "index.html"), encoding="utf-8") as f:
-        html = f.read()
-    # vendor/ à côté de la page, plus à la racine du serveur
-    html = html.replace("${location.origin}/vendor/", "${new URL('vendor/', location.href).href}")
-    html = re.sub(r'(["\'`(])/vendor/', r"\1vendor/", html)
+    ui = os.path.join(tmp, "src", "ui")
+    with open(os.path.join(ui, "index.html"), encoding="utf-8") as f:
+        html = adresses_relatives(f.read())
+    # ?v= : GitHub Pages garde les fichiers 10 minutes, une page neuve ne doit
+    # pas prendre les scripts de l'ancienne
+    html = re.sub(r'(src|href)="/((?:css|js)/[^"?]+)"', r'\1="\2?v=%s"' % app.APP_VERSION, html)
+    copier_interface(ui, sortie)
     tete = ('<head>\n<meta http-equiv="Content-Security-Policy" content="%s">\n'
             '<meta name="robots" content="noindex">\n'
             '<script src="demo-donnees.js"></script>\n<script src="demo.js"></script>\n' % CSP)
@@ -184,10 +210,9 @@ def ecrire_demo(tmp, sortie, methodes, pont, requetes):
     cible = os.path.join(sortie, "vendor")
     if os.path.isdir(cible):
         shutil.rmtree(cible)
-    shutil.copytree(os.path.join(tmp, "src", "ui", "vendor"), cible)
+    shutil.copytree(os.path.join(ui, "vendor"), cible)
     # Version de Pilote dont vient la démo : le workflow du site la compare à
     # la dernière release pour savoir s'il faut la refaire
-    import app
     with open(os.path.join(sortie, "version.txt"), "w", encoding="utf-8", newline="\n") as f:
         f.write(app.APP_VERSION + "\n")
 
