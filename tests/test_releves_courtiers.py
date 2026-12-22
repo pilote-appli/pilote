@@ -3,6 +3,7 @@ Degiro et avis Keytrade (PDF). Données inventées, au format des vrais
 documents (exemples d'Export-To-Ghostfolio et de Portfolio Performance).
 Sans internet : les conversions passent par un faux cours de change."""
 import base64
+import importlib.util
 import io
 import os
 import sys
@@ -139,6 +140,7 @@ Keytrade Bank, succursale belge d'Arkéa Direct Bank SA (France)"""
         w.write(sortie)
         return releves.lire([{"nom": "releve.pdf", "b64": base64.b64encode(sortie.getvalue()).decode()}])
 
+    @unittest.skipUnless(importlib.util.find_spec("pypdf"), "pypdf absent (Python 3.8 nu de build-windows.yml)")
     def test_pdf_protege_sans_mot_de_passe(self):
         # L'AES demande `cryptography` à pypdf : absente de l'app jusqu'à la 4.4.92
         for algorithme in ("RC4-128", "AES-128", "AES-256"):
@@ -146,11 +148,13 @@ Keytrade Bank, succursale belge d'Arkéa Direct Bank SA (France)"""
                 r = self._protege(algorithme)
                 self.assertEqual(r["documents"], [{"nom": "releve.pdf", "banque": "Degiro", "operations": 5}])
 
+    @unittest.skipUnless(importlib.util.find_spec("pypdf"), "pypdf absent (Python 3.8 nu de build-windows.yml)")
     def test_pdf_avec_mot_de_passe(self):
         for algorithme in ("RC4-128", "AES-128", "AES-256"):
             with self.subTest(algorithme):
                 self.assertIn("protégé par un mot de passe", self._protege(algorithme, "secret")["documents"][0]["erreur"])
 
+    @unittest.skipUnless(importlib.util.find_spec("pypdf"), "pypdf absent (Python 3.8 nu de build-windows.yml)")
     def test_linux_sans_cryptography(self):
         from pypdf.errors import DependencyError
         with mock.patch("pypdf._encryption.CryptAES.decrypt", side_effect=DependencyError("AES")):
