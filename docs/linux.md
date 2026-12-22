@@ -147,7 +147,7 @@ couvrir aussi les Chromebooks, qui font tourner Linux.
 ## Test (`build-linux.yml`)
 
 * Job `paquet` : tests unitaires sous Linux, fabrication, contenu vérifié
-  (`ui/vendor`, `nouveautes.json`, pywebview, lanceur, icône).
+  (`ui/css`, `ui/js`, `ui/vendor`, `nouveautes.json`, pywebview, lanceur, icône).
 * Job `essai` (4 machines) : `build/linux/essai.sh` installe le paquet par
   apt, lance Pilote dans Xvfb et une session D-Bus avec un trousseau
   déverrouillé, et relit `PILOTE_DIAG` : serveur, page, HTTPS, trousseau,

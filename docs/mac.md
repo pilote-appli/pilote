@@ -82,8 +82,8 @@ test : 61 fonctions, 7 modules chargés, « fenêtre ouverte (page) ».
   `pywebview.api` vide puis le remplit. Le croire prêt trop tôt posait
   `_surveillerEcritures()` sur un objet vide.
 
-**Journal de démarrage** (`window.__journal`, index.html) : étapes de `boot()`
-et erreurs JS, avec leur instant. `PILOTE_DIAG=1` (test Mac seulement) fait relire
+**Journal de démarrage** (`window.__journal`, `js/socle.js`) : étapes de `boot()`
+et erreurs JS (fichier et ligne), avec leur instant. `PILOTE_DIAG=1` (test Mac seulement) fait relire
 ce journal par `app.py` 30 s après le lancement, via `run_js` (pas
 `evaluate_js`, bloqué par la CSP). `build-mac.yml` le publie en annotation
 « Diag ». Sous Windows aussi, `PILOTE_DIAG=1 python src/app.py` l'affiche.
@@ -126,7 +126,7 @@ secours de 20 s. Rien de cassé, mais la marge est mince.
 ## Build Mac
 
 * `build/pilote-mac.spec` : à part de `pilote.spec` pour que le build Windows ne
-  bouge pas. Même piège : `ui/vendor` doit rester dans les `datas`, et `pypdf`
+  bouge pas. Même piège : `ui/css`, `ui/js` et `ui/vendor` doivent rester dans les `datas`, et `pypdf`
   dans les `hiddenimports` (import des relevés PDF, comme `pilote.spec`). L'icône est
   `assets/icon.ico` (la même que Windows ; `icon_512.png` est exclue de git), convertie en `.icns` par PyInstaller.
 * **`BUNDLE_ID = "io.github.arthur-soulard.pilote"`** : l'identité de l'app pour

@@ -117,8 +117,7 @@ la visite, les premiers gestes sont devenus les astuces de premier passage.
 de `NAV_SECTIONS` y ajoute son entrée** (sinon sa carte reste sans texte), **ainsi que
 ses arrêts dans `PILOU_VISITE` et sa réaction dans `PILOU_REACTIONS`**.
 
-**Pilou guide** (12/11/2026, décidé avec Arthur, bloc « PILOU GUIDE » d'index.html,
-juste après le patch de `goTab` de Garmin) :
+**Pilou guide** (12/11/2026, décidé avec Arthur, `js/pilou-guide.js`) :
 
 * **Pilou parle dans les Premiers pas.** Chaque étape est une bulle (`.pp-pl`,
   `.pp-bulle`), sa phrase s'écrit lettre par lettre (`pilouEcrit`, 16 ms par lettre ;
@@ -565,7 +564,7 @@ l'on referme sans envoyer.
 ## Recherche globale : Ctrl+K (12/11/2026, 4.4.70)
 
 Bouton « Rechercher » dans la barre du haut, ou Ctrl+K (⌘K sur Mac), partout sauf
-sur l'écran du code PIN. Bloc `rg*` d'index.html, fenêtre `ov-recherche` créée à
+sur l'écran du code PIN. `rg*` (`js/recherche.js`), fenêtre `ov-recherche` créée à
 la première ouverture. Elle cherche **dans ce qui est déjà en mémoire**, rien
 n'est relu sur le disque : les onglets des sections affichées, les positions du
 PEA (`_etatPea()`, même section CTO ouverte), les transactions de Mes comptes,
@@ -580,7 +579,7 @@ l'élément (transaction, séance, pesée, compte, tâche, note).
 
 Maquette montrée à Arthur le 12/11, revue avec lui le 13/11 (4.4.71) : des
 cartes au format story (1080 × 1920), présentées par Pilou, à enregistrer en
-PNG pour les garder ou les partager. Bloc `an*` d'index.html (à ne pas
+PNG pour les garder ou les partager. `an*` (`js/bilan-annee.js`, à ne pas
 confondre avec `bilan*`, le bilan de la semaine). **Montants en euros permis**
 depuis le 13/11 (ils étaient exclus en 4.4.70).
 

@@ -102,6 +102,11 @@ TOKEN_HEADER   = "X-Pilote-Token"
 # recoit le jeton) et le health check, qui ne divulgue rien.
 _PUBLIC_PATHS = {"/", "/index.html", "/ping"}
 
+# Les fichiers de l'interface, a cote d'index.html : son style, ses scripts, et
+# les composants embarques (Chart.js, polices, icones). Un dossier de plus se
+# declare ici et dans les « datas » de pilote.spec et pilote-mac.spec.
+_UI_DIRS = ("/css/", "/js/", "/vendor/")
+
 # Un GET same-origin n'envoie pas d'Origin ; WebView2 en ajoute parfois un
 # pointant sur notre propre origine. Les deux sont acceptes, rien d'autre.
 def _own_origins() -> set:
@@ -362,11 +367,6 @@ def get_history(tickers, range_param: str = "max", stale=None, since=None):
                 stale.append(tk)
     return result
 
-
-# ─── Avis analystes & objectifs de cours ─────────────────────────────────────
-
-ANALYSTS_CACHE_TTL = 3600 * 6   # 6h, les analystes ne bougent pas tous les jours
-_analysts_cache = {}            # {yahoo_ticker: {data, ts}}
 
 SEARCH_CACHE_TTL = 300          # 5 min — les résultats de recherche ne changent pas souvent
 _search_cache = {}              # {query_normalisee: {results, ts}}
@@ -1182,91 +1182,6 @@ def cotations_euro(isin: str, nom: str = "", nom2: str = "", points=None, depuis
     return resultat
 
 
-def fetch_yahoo_analysts(yahoo_ticker: str):
-    """
-    Recupere les avis analystes via le module quoteSummary de Yahoo.
-    Retourne un dict avec : targetMean, targetHigh, targetLow, targetMedian,
-    numAnalysts, recoMean (1=Strong Buy ... 5=Sell), recoKey (string).
-    Renvoie None si indisponible (ex: ETF).
-    """
-    opener, crumb = _ensure_yahoo_session()
-    if not opener or not crumb:
-        return None
-
-    for host in ("query1", "query2"):
-        try:
-            url = (
-                f"https://{host}.finance.yahoo.com/v10/finance/quoteSummary/"
-                + urllib.parse.quote(yahoo_ticker)
-                + "?modules=financialData,recommendationTrend"
-                + "&crumb=" + urllib.parse.quote(crumb)
-            )
-            with opener.open(url, timeout=10) as resp:
-                data = json.loads(resp.read().decode())
-
-            result = data.get("quoteSummary", {}).get("result")
-            if not result:
-                continue
-
-            fd = result[0].get("financialData", {}) or {}
-
-            def _v(field):
-                """Yahoo retourne souvent {raw: 12.34, fmt: '12.34', longFmt: ''}"""
-                obj = fd.get(field)
-                if isinstance(obj, dict):
-                    return obj.get("raw")
-                return obj
-
-            target_mean   = _v("targetMeanPrice")
-            target_high   = _v("targetHighPrice")
-            target_low    = _v("targetLowPrice")
-            target_median = _v("targetMedianPrice")
-            num_analysts  = _v("numberOfAnalystOpinions")
-            reco_mean     = _v("recommendationMean")
-            reco_key      = fd.get("recommendationKey")
-
-            # Si rien d'utile, on ne renvoie rien (ex: ETF)
-            if not target_mean and not num_analysts:
-                return None
-
-            return {
-                "targetMean":   target_mean,
-                "targetHigh":   target_high,
-                "targetLow":    target_low,
-                "targetMedian": target_median,
-                "numAnalysts":  num_analysts,
-                "recoMean":     reco_mean,
-                "recoKey":      reco_key,
-            }
-        except Exception as e:
-            print(f"[server] analysts/{host} KO {yahoo_ticker}: {e}", flush=True)
-            # Crumb perime (401/403) : une nouvelle session pour l'hote suivant
-            if isinstance(e, urllib.error.HTTPError) and e.code in (401, 403):
-                _oublier_session_yahoo()
-                opener, crumb = _ensure_yahoo_session()
-                if not opener or not crumb:
-                    return None
-            continue
-    return None
-
-
-def get_analysts(tickers):
-    result, now = {}, time.time()
-    for tk in tickers:
-        ytk = to_yahoo(tk)
-        with _lock:
-            cached = _analysts_cache.get(ytk)
-            if cached and (now - cached["ts"]) < ANALYSTS_CACHE_TTL:
-                result[tk] = cached["data"]
-                continue
-        data = fetch_yahoo_analysts(ytk)
-        if data is not None:
-            with _lock:
-                _analysts_cache[ytk] = {"data": data, "ts": now}
-            result[tk] = data
-    return result
-
-
 # ─── Hydratation du cache depuis pea_data.json (mode hors-ligne) ─────────────
 
 def hydrate_cache(prices_cache: dict, history_cache: dict) -> None:
@@ -1454,6 +1369,10 @@ def _inject_session_token(body: bytes) -> bytes:
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
+    # Envoie chaque morceau tout de suite : sinon le systeme retient les petits
+    # envois quand la connexion est gardee ouverte (_serve_ui)
+    disable_nagle_algorithm = True
+
 
     def log_message(self, fmt, *args):
         pass  # silence
@@ -1486,7 +1405,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             return False
 
         # 3. Jeton de session pour tout ce qui touche aux donnees.
-        if path in _PUBLIC_PATHS or path.startswith("/vendor/"):
+        if path in _PUBLIC_PATHS or path.startswith(_UI_DIRS):
             # Le navigateur charge <script src> et <link href> lui-meme : ces
             # requetes ne passent pas par le wrapper fetch et n'ont donc pas
             # le jeton. Ces fichiers sont publics et ne contiennent aucune
@@ -1536,13 +1455,6 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             stale = []   # rendus depuis le cache faute de Yahoo
             history = get_history(tickers, range_param=range_p, stale=stale, since=since)
             return self._json(200, {"ok": True, "history": history, "stale": stale})
-
-        if parsed.path == "/analysts":
-            raw = params.get("tickers", [""])[0]
-            if not raw.strip():
-                return self._json(400, {"error": "Parametre tickers manquant"})
-            tickers = [t.strip() for t in raw.split(",") if t.strip()]
-            return self._json(200, {"ok": True, "analysts": get_analysts(tickers)})
 
         if parsed.path == "/sparkline":
             raw = params.get("tickers", [""])[0]
@@ -1703,12 +1615,13 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             except Exception as e:
                 return self._json(500, {"ok": False, "error": str(e)})
 
-        # Ressources locales (Chart.js, polices) : liste blanche d'extensions,
-        # chemin resolu et confine sous ui/vendor. Rien d'autre du disque
+        # Style et scripts de l'interface, Chart.js, polices : liste blanche
+        # d'extensions, chemin resolu et confine sous son dossier. Rien d'autre du disque
         # n'est servi — ce serveur ne doit jamais devenir un explorateur de
         # fichiers pour une page qui aurait obtenu le jeton.
-        if parsed.path.startswith("/vendor/"):
-            return self._serve_vendor(parsed.path[len("/vendor/"):])
+        if parsed.path.startswith(_UI_DIRS):
+            dossier, rel = parsed.path[1:].split("/", 1)
+            return self._serve_ui(dossier, rel)
 
         if parsed.path.startswith("/actus/mail/"):
             return self._serve_mail(parsed.path[len("/actus/mail/"):],
@@ -1735,19 +1648,19 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
         self._json(404, {"error": "Not found"})
 
-    _VENDOR_TYPES = {
+    _UI_TYPES = {
         ".js":    "application/javascript; charset=utf-8",
         ".css":   "text/css; charset=utf-8",
         ".woff2": "font/woff2",
     }
 
-    def _serve_vendor(self, rel: str):
+    def _serve_ui(self, dossier: str, rel: str):
         import pathlib
-        root = pathlib.Path(_html_file_path).parent / "vendor" if _html_file_path else None
+        root = pathlib.Path(_html_file_path).parent / dossier if _html_file_path else None
         if root is None:
             return self._json(404, {"error": "Not found"})
         ext = pathlib.PurePosixPath(rel).suffix.lower()
-        ctype = self._VENDOR_TYPES.get(ext)
+        ctype = self._UI_TYPES.get(ext)
         if not ctype:
             return self._json(404, {"error": "Not found"})
         try:
@@ -1762,14 +1675,23 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             body = target.read_bytes()
         except Exception:
             return self._json(404, {"error": "Not found"})
+        # Connexion gardee ouverte pour ces fichiers-la seulement (HTTP/1.1, les
+        # autres reponses restent en 1.0) : la page en charge une cinquantaine,
+        # et une connexion neuve pour chacun ajoutait 0,8 s a l'ouverture
+        self.protocol_version = "HTTP/1.1"
+        self.close_connection = (self.request_version != "HTTP/1.1"
+                                 or self.headers.get("Connection", "").lower() == "close")
         self.send_response(200)
         self._sec_headers()
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        # Fige pour la duree de la session : ces fichiers ne bougent qu'au build
-        self.send_header("Cache-Control", "public, max-age=86400")
+        # vendor/ ne bouge presque jamais : garde un jour (?v= dans index.html).
+        # css/ et js/ changent a chaque version et vont ensemble : jamais gardes,
+        # comme la page, sinon une mise a jour melangerait deux versions
+        self.send_header("Cache-Control", "public, max-age=86400" if dossier == "vendor" else "no-store")
         self.end_headers()
         self.wfile.write(body)
+        del self.protocol_version   # la requete suivante repart du defaut
 
     def _serve_mail(self, ticket: str, images: bool = False):
         with _mail_lock:
@@ -1827,7 +1749,13 @@ def _find_free_port(start: int = DEFAULT_PORT, attempts: int = 50) -> int:
     raise RuntimeError(f"Aucun port libre entre {start} et {start + attempts}")
 
 
-class _ServeurMac(http.server.ThreadingHTTPServer):
+class _Serveur(http.server.ThreadingHTTPServer):
+    # La page charge une cinquantaine de fichiers d'un coup : la file d'attente
+    # par defaut (5 connexions) pourrait en refuser
+    request_queue_size = 64
+
+
+class _ServeurMac(_Serveur):
     """Mac : le meme serveur, sans socket.getfqdn() au demarrage.
 
     HTTPServer.server_bind cherche le nom de la machine (getfqdn). Sur macOS 15,
@@ -1855,7 +1783,7 @@ def start_server(html_path=None) -> int:
         return _server_port  # deja demarre
 
     _server_port = _find_free_port(DEFAULT_PORT)
-    classe = _ServeurMac if sys.platform == "darwin" else http.server.ThreadingHTTPServer
+    classe = _ServeurMac if sys.platform == "darwin" else _Serveur
     _server_instance = classe((HOST, _server_port), _Handler)
     _server_thread = threading.Thread(
         target=_server_instance.serve_forever,

@@ -48,6 +48,7 @@ jobs:
         shell: pwsh
         run: |
           foreach ($f in "dist/Pilote/Pilote.exe", "dist/Pilote/_internal/ocr_win.ps1",
+                         "dist/Pilote/_internal/ui/css/pilote.css", "dist/Pilote/_internal/ui/js/socle.js",
                          "dist/Pilote/_internal/ui/vendor", "dist/Pilote/_internal/nouveautes.json",
                          "dist/Pilote/_internal/cryptography") {
             if (-not (Test-Path $f)) { Write-Output "::error title=Bundle::$f absent"; exit 1 }
@@ -143,6 +144,8 @@ jobs:
       - name: Check bundle
         run: |
           test -x dist/Pilote.app/Contents/MacOS/Pilote
+          test -f dist/Pilote.app/Contents/Resources/ui/css/pilote.css
+          test -f dist/Pilote.app/Contents/Resources/ui/js/socle.js
           test -d dist/Pilote.app/Contents/Resources/ui/vendor
           test -f dist/Pilote.app/Contents/Resources/nouveautes.json
 
@@ -186,7 +189,8 @@ jobs:
       - name: Check deb
         run: |
           dpkg-deb -c dist/Pilote_Linux.deb > contenu.txt
-          for f in ./opt/pilote/src/app.py ./opt/pilote/src/ui/vendor/chart.umd.js ./opt/pilote/src/nouveautes.json \
+          for f in ./opt/pilote/src/app.py ./opt/pilote/src/ui/css/pilote.css ./opt/pilote/src/ui/js/socle.js \
+                   ./opt/pilote/src/ui/vendor/chart.umd.js ./opt/pilote/src/nouveautes.json \
                    ./opt/pilote/lib/webview/__init__.py ./usr/bin/pilote; do
             grep -q " $f$" contenu.txt || { echo "::error title=Paquet::$f absent"; exit 1; }
           done

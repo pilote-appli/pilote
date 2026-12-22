@@ -1,7 +1,7 @@
 # Import des relevés de banque et de courtier (PEA et CTO)
 
 Fiche tirée de `CLAUDE.md`. Code : `src/releves.py` (lecture), `ctoImport*` dans
-`index.html` (aperçu, enregistrement), `server.cotations_euro` (cotation en
+`js/cto.js` (aperçu, enregistrement), `server.cotations_euro` (cotation en
 euros, voir `docs/modules/cto.md`), `src/titres_connus.py` (catalogue des titres).
 
 ## CSV conseillé, nouveaux formats, catalogue des titres (30/10/2026, prévu en 4.4.37)

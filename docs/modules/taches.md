@@ -43,7 +43,7 @@ fichier (`Api.load_taches` / `Api.save_taches`), tout se calcule dans la page.
   (elle ne reste pas cochée : le bilan de l'année les compte là)
 * `_nid.tache` : prochain identifiant
 
-## Interface (bloc `tc*` d'index.html)
+## Interface (`tc*`, `js/taches.js`)
 
 * Onglets `tc-liste` (« À faire ») et `tc-faites` (« Faites »). La liste est rangée
   en cartes : En retard, Aujourd'hui, Les 7 prochains jours, Plus tard, Sans date ;

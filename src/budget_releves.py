@@ -506,7 +506,6 @@ def _lire_tableau(lignes: list, banque_auto=True) -> dict:
 
 
 def _banque(noms: list) -> str:
-    j = "|".join(noms)
     sig = [
         ("BoursoBank", ["dateop", "dateval", "label", "category", "categoryparent"]),
         ("Caisse d'Épargne / Banque Populaire", ["libelle simplifie", "libelle operation"]),

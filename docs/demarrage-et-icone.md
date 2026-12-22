@@ -57,14 +57,14 @@ logo « P » à la couleur d'accent et « Pilote », dans le thème de l'utilisa
   la première requête à l'ouverture (dev, utilisateur de test, 3 titres).
 * **Cours attendus seulement si une tuile les affiche (16/11/2026, demande
   d'Arthur).** Si aucune tuile allumée de l'accueil n'est dans `TUILES_A_COURS`
-  (index.html, à côté de `DASH_DEFAUT`) ni une tuile de CTO ou de Crypto
+  (`js/tableau-de-bord.js`, à côté de `DASH_DEFAUT`) ni une tuile de CTO ou de Crypto
   (`cto:…`, `cto-perf:…`, `crypto:…`, `crypto-pv:…`, `crypto-courbe:…`), `boot()` n'attend ni les cours ni l'historique : la fenêtre
   s'ouvre dès les modules lus, les cours arrivent derrière. Utile avec une
   connexion lente, où l'attente montait aux 5 s. Une nouvelle tuile qui lit
   `_peaPv`, `ctoResume`, `getVar`, l'historique ou le Patrimoine s'ajoute à la
   liste.
 * Les PER, rendements et mini-courbes des tableaux Positions et Wishlist
-  (`/keystats`, `/sparkline`, `/analysts`) ne sont toujours **pas** attendus : rien
+  (`/keystats`, `/sparkline`) ne sont toujours **pas** attendus : rien
   ne s'en affiche sur l'accueil.
 * **Filet de sécurité** : `REVEAL_TIMEOUT` (20 s), un `threading.Timer` qui ouvre la
   fenêtre quoi qu'il arrive. Un JS en panne ne doit jamais laisser l'app invisible.
@@ -156,8 +156,8 @@ Python attend pendant ce temps (`[pile]`). Elles varient avec la charge du PC
   `/history` 3,9-4,1 s → 1,3 s, `/keystats` 5,5-5,9 s → 2,0 s.
 * **Écran de chargement : sans effet mesurable.** 3 paires avec et sans : médianes
   7,97 s et 8,37 s, dans le bruit. Le garder.
-* `/sparkline`, `/keystats`, `/analysts` ne servent pas l'accueil (positions,
-  liste d'envies, recommandations) mais partent au démarrage ; les différer n'a
+* `/sparkline` et `/keystats` ne servent pas l'accueil (positions, liste
+  d'envies) mais partent au démarrage ; les différer n'a
   rien montré de net dans le bruit (3 essais).
 * Piste non faite, à décider avec Arthur : ouvrir la fenêtre sans attendre les cours
   et l'historique de Yahoo (0,5 à 2,4 s mesurés, jusqu'à 5 s sans réseau). C'est

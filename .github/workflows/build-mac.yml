@@ -55,7 +55,9 @@ jobs:
           test -x dist/Pilote.app/Contents/MacOS/Pilote
           ls dist/Pilote.app/Contents/Resources/ui/
           ls dist/Pilote.app/Contents/Resources/ui/vendor/
-          # verifie aussi par le job mac de release.yml
+          # verifies aussi par le job mac de release.yml
+          test -f dist/Pilote.app/Contents/Resources/ui/css/pilote.css
+          test -f dist/Pilote.app/Contents/Resources/ui/js/socle.js
           test -f dist/Pilote.app/Contents/Resources/nouveautes.json
           echo "::notice title=Bundle::$(du -sh dist/Pilote.app | cut -f1) - ui et vendor presents"
 

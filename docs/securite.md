@@ -34,7 +34,7 @@ bibliothèques à garder à jour. Avis de la base publique OSV relus le 22/12/20
 ## d. Revue du 09/11/2026
 
 Relu : les trois verrous du serveur (`_guard` : Host, Origin, jeton comparé par
-`hmac.compare_digest`), `/vendor/` (liste blanche d'extensions, confinement par
+`hmac.compare_digest`), `/css/`, `/js/` et `/vendor/` (liste blanche d'extensions, confinement par
 ancêtres), `/recover-data` (seulement un chemin du scan), `/actus/mail/` (ticket
 aléatoire, CSP sans script, `sandbox`), `Api.open_url` (http, https, mailto
 seulement), l'échappement des noms venus de l'extérieur (positions, comptes,

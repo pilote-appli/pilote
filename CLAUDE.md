@@ -76,7 +76,9 @@ Pilote/
 │   ├── notifications.py
 │   ├── plateforme.py   # Ce qui diffère entre Windows et Mac (docs/mac.md)
 │   └── ui/
-│       ├── index.html  # TOUTE l'UI (HTML + CSS + JS dans un seul fichier, ~34 000 lignes)
+│       ├── index.html  # La page (~3 100 lignes) : barres, onglets, fenêtres, puis la liste ordonnée des scripts
+│       ├── css/pilote.css # Tout le style
+│       ├── js/         # Le script, 47 fichiers : socle.js d'abord, un par section, demarrage.js en dernier (docs/interface.md)
 │       └── vendor/     # Chart.js, polices woff2 (drapeaux compris), icônes Phosphor : servis en local (aucun CDN)
 ├── build/
 │   ├── installer.iss   # Script Inno Setup utilisé par la CI (AppVersion à bumper)
@@ -185,7 +187,7 @@ de la page disparue, et l'app ne se terminerait plus.
    `{app}` dans `[UninstallDelete]`, jamais `UninstallLogMode` repassé en `append`
    (jusqu'à la 4.3.13, désinstaller effaçait toutes les données ; détail dans
    `docs/mise-a-jour.md`).
-3. **La sémantique de `_hydrationDone`** (index.html) → ce drapeau autorise l'écriture
+3. **La sémantique de `_hydrationDone`** (`js/socle.js`, `js/hydratation.js`) → ce drapeau autorise l'écriture
    disque. Il doit suivre la **réussite de la lecture** (`!_debug.load_error`), jamais le
    volume de données : un utilisateur qui vient d'être créé a un PEA vide et doit
    pouvoir enregistrer. Côté Python, un `pea_data.json` absent n'est **pas** une erreur
@@ -197,11 +199,12 @@ de la page disparue, et l'app ne se terminerait plus.
    qu'on ne teste pas le binaire. Vérification : `dist/Pilote/_internal/ocr_win.ps1`
    doit exister après le build.
 
-5. **`src/ui/vendor/` dans les `datas` de `build/pilote.spec`** → même piège que
-   `ocr_win.ps1` : sans cette ligne, Chart.js, les polices et les icônes sont
-   introuvables dans l'exe compilé. Les graphiques disparaissent, la typo retombe sur
-   celle du système et les boutons perdent leurs icônes, alors que tout marche
-   parfaitement en dev. Vérification : `dist/Pilote/_internal/ui/vendor/` existe.
+5. **`src/ui/css/`, `src/ui/js/` et `src/ui/vendor/` dans les `datas` de
+   `build/pilote.spec`** → même piège que `ocr_win.ps1`. Sans les deux premiers, la
+   page s'ouvre nue et sans données ; sans `vendor/`, les
+   graphiques disparaissent, la typo retombe sur celle du système et les boutons
+   perdent leurs icônes. Tout marche pourtant parfaitement en dev. Vérification :
+   `css/`, `js/` et `vendor/` existent dans `dist/Pilote/_internal/ui/`.
 
 6. **`BUNDLE_ID` dans `build/pilote-mac.spec`** → l'identité de l'app pour macOS,
    comme l'`AppId` pour Windows : autorisations et préférences y sont attachées. Ne
@@ -221,6 +224,7 @@ changes une partie, mets à jour sa fiche plutôt que ce fichier.
 | `docs/utilisateurs-et-pin.md` | multi-utilisateurs, code PIN | utilisateurs dans `storage.py`, `/pin/*`, écran de verrouillage |
 | `docs/demarrage-et-icone.md` | écran de chargement, exe en dossier, idna, icône à l'accent | `splash.py`, `main()`, `appicon.py`, `build/pilote.spec` |
 | `docs/mise-a-jour.md` | auto-update, repli quand l'API refuse, lire le vrai journal, fiche des nouveautés | `updater.py`, `nouveautes.json`, section `[Run]` d'`installer.iss` |
+| `docs/interface.md` | les fichiers de l'interface, leur ordre de chargement, règles pour en ajouter un | `index.html`, `css/`, `js/`, `server._serve_ui` |
 | `docs/design-carnet.md` | polices, couleurs, formes, icônes, graphiques, vue d'ensemble du PEA | tout changement visuel, `Chart.defaults` |
 | `docs/accueil.md` | page d'accueil, tuiles du tableau de bord, recherche Ctrl+K, bilan de l'année avec Pilou | `home*`, `dash*`, `DASH_WIDGETS`, `rg*`, `an*` |
 | `docs/parametres.md` | sections de la fenêtre Paramètres | `openSettings`, `setGoSection` |
@@ -303,7 +307,7 @@ Le fil d'Ariane est écrit par `_updateCrumb(id)`, appelée à la fin du `goTab`
 suit donc tous les chemins de navigation (barre latérale, tuiles, Ctrl+1..7).
 
 Sidebar : un onglet **Accueil** seul en tête, puis les sections en accordéon
-(`NAV_SECTIONS` dans index.html), réparties sous deux titres, « Bourse » et
+(`NAV_SECTIONS` dans `js/navigation.js`), réparties sous deux titres, « Bourse » et
 « Vie perso » (4.4.2). Une seule section dépliée à la fois, un second clic
 sur l'en-tête la referme, aucune section n'est obligatoirement ouverte. Une pastille
 marque la section contenant l'onglet actif. En bas : pastille utilisateur, thème,
@@ -353,7 +357,7 @@ garde l'onglet sans `@`.
 
 Douze blocs ajoutent leur propre patch de `window.goTab`, dans cet ordre : Mes comptes,
 Sports, Prêt, Accueil, Santé, Sauvegarde USB, Patrimoine, Actus, CTO, puis Agenda, Garmin
-et Tâches après le tableau de bord (`grep -n "window.goTab = function"`). Ils s'enchaînent : ne pas casser l'ordre.
+et Tâches après le tableau de bord (`grep -rn "window.goTab = function" src/ui/js`). Ils s'enchaînent : ne pas casser l'ordre.
 
 ## Serveur local (server.py, port 7438)
 
@@ -363,14 +367,15 @@ et Tâches après le tableau de bord (`grep -n "window.goTab = function"`). Ils 
   (`max` n'est jamais demandé tel quel à Yahoo, qui le rend par semaine ou par mois :
   voir `docs/modules/pea.md`, « Courbe au jour près »)
   (ranges : 1mo, 3mo, 6mo, ytd, 1y, 2y, 5y, 10y, max)
-* `GET /sparkline`, `/keystats`, `/analysts`, `/search`, `/ping`
+* `GET /sparkline`, `/keystats`, `/search`, `/ping`
 * `GET /users` → liste des utilisateurs (+ `hasPin`)
 * `GET /pin/required`, `/pin/set`, `/pin/check` — tous avec `?user=<slug>` optionnel
 * `GET /scan-orphan-data` → candidats de récupération (installations extérieures)
 * `GET /recover-data?from=…` → **le chemin doit figurer dans le scan**, sinon 403 :
   cet endpoint écrase le `pea_data.json` actif, il ne prend pas un chemin libre
-* `GET /vendor/<fichier>` → Chart.js, polices et icônes, liste blanche d'extensions
-  (`.js`, `.css`, `.woff2`), confiné sous `ui/vendor/`
+* `GET /css/…`, `/js/…`, `/vendor/…` → style, scripts, puis Chart.js, polices et icônes :
+  liste blanche d'extensions (`.js`, `.css`, `.woff2`), confiné sous `ui/<dossier>/` ;
+  `css/` et `js/` sans cache (`docs/interface.md`)
 * `GET /isin?isin=…&nom=…[&nom2=…&points=date:prix,…&depuis=…]` → cotations en euros
   d'un ISIN, devise vérifiée (et historique comparé aux prix payés), et secteur
   (import du CTO : `docs/modules/cto.md`)
@@ -410,7 +415,7 @@ Corollaires à ne pas défaire :
   texte (`new Function`, `eval`) : adapté par `plateforme.adapter_pont_mac`. Ne jamais
   ajouter `'unsafe-eval'` pour « réparer » (`docs/mac.md`). Ne pas rajouter de
   `<script src="https://…>` dans index.html, il sera silencieusement bloqué.
-* `/vendor/` est joignable **sans** jeton : le navigateur charge `<script src>` et
+* `/css/`, `/js/` et `/vendor/` sont joignables **sans** jeton : le navigateur charge `<script src>` et
   `<link href>` lui-même, ces requêtes ne passent pas par le wrapper `fetch`. Ces
   fichiers ne contiennent aucune donnée utilisateur, et les verrous Host et Origin
   s'appliquent toujours.
@@ -449,8 +454,10 @@ n'existent plus.
 
 ## Conventions de code
 
-* Tout l'UI vit dans `index.html` (~34 000 lignes). Les modules annexes sont des blocs
-  JS autonomes en fin de fichier, préfixés (`fin*`, `sp*`, `pr*`, `sa*`, `pa*`, `ac*`,
+* L'interface vit dans `src/ui/` : la page dans `index.html`, le style dans
+  `css/pilote.css`, le script dans `js/` (47 fichiers, **ordre de chargement =
+  ordre des `<script src>`**, noms partagés entre fichiers, `docs/interface.md`). Les
+  modules sont des fichiers à part, préfixés (`fin*`, `sp*`, `pr*`, `sa*`, `pa*`, `ac*`,
   `cto*`, `dash*`, `sv*`, `home*`, `ag*`, `ga*`, `tc*` ; `rg*` pour la recherche Ctrl+K, `an*` pour
   le bilan de l'année), avec leur propre patch de `goTab`. **Ordre des patchs :
   Mes comptes → Sports → Prêt → Accueil → Santé → Sauvegarde USB → Patrimoine → Actus → CTO,

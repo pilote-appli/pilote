@@ -103,3 +103,11 @@ puis désinstalle et vérifie que les données sont restées.
   page Playwright sur une copie isolée de `src/` (pont remplacé par la vraie
   classe `Api`, lectures seules) : appeler `_setActiveSidebar` après `goTab`,
   sinon la barre latérale reste sur Accueil.
+* 22/12/2026, soumission n° 13 (brouillon, 4.4.93) : fiche réécrite, elle commence
+  par le budget (montres, agenda et pense-bête y sont ; le prêt n'y est jamais cité),
+  11 points forts, 7 mots clés, 7 captures refaites **sans le module Prêt**, « Mes
+  comptes » en premier. Textes, page à copier et script des captures :
+  `Documents\4 Projets\Pilote\Microsoft Store\` ; images : Drive, `Pilote\4 -
+  Captures de l'app\Microsoft Store (22-12-2026)`. Piège : les mots clés ne sont
+  gardés que si l'on sort du champ (Tab) avant d'enregistrer ; rouvrir la fiche
+  pour vérifier.
