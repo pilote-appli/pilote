@@ -11,7 +11,20 @@
 # Trois captures par job (lot), 45 au plus : chaque lot a ses 50 annotations.
 # Tour complet de l'app : tests/ecrans-tour.txt.
 #
-# 4.4.93 (22/12/2026) : aucun ecran ne change ; la fiche de la version
-# (Parametres, Mises a jour) et l'accueil.
-js:openSettings('maj')
+# Interface decoupee (22/12/2026, docs/interface.md) : aucun ecran ne doit
+# changer, mais tous viennent de nouveaux fichiers. Un ecran par section.
 home
+pos
+sector
+strat
+sim
+cto-pos
+fin-month
+pr-overview
+sp-agenda
+pa-vue
+sa-suivi
+ag-cal
+ga-forme
+tc-liste
+js:openSettings('general')
