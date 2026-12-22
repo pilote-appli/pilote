@@ -150,7 +150,7 @@ Calendrier doit être autorisé.
   PEA, CTO, Mes comptes, Prêt (nom libre, `prNom()`), Sports, Patrimoine,
   Santé, Agenda, Pilote. Une section masquée dans la barre latérale masque sa
   pastille, ses réglages restent. Chaque pastille compte ses alertes réglées.
-  Catalogue : `AG_NOTIFS` (index.html), `agenda.RAPPELS` (Python).
+  Catalogue : `AG_NOTIFS` (`js/agenda.js`), `agenda.RAPPELS` (Python).
   `agReglerNotifs` part des réglages en mémoire : seule la pastille ouverte
   est à l'écran, les autres ne doivent pas être remises à zéro.
 * **Réglage par type** (`agenda.json` : `alertes`, `jours`, `delais`) : `""`
@@ -313,7 +313,7 @@ dans la légende (un point par agenda présent dans le mois). La page garde la l
 d'un mois (`AG.icloud`) jusqu'au bouton « iCloud » (relire) ou à une
 reconnexion. **Rien n'est jamais écrit dans ces agendas.**
 
-## Interface (`ag*`, fin d'index.html)
+## Interface (`ag*`, `js/agenda.js`)
 
 Onglet iCloud (`agOuvrir`, appelée par le patch de `goTab`). Non connecté :
 trois étapes et le formulaire (mêmes briques que la connexion d'Actus :

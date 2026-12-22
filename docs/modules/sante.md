@@ -182,7 +182,7 @@ Données :
     calculent pareil (`saGoalProgress`, côté JS uniquement — il n'y a
     volontairement pas de second calcul en Python)
 
-UI : `sa*` dans index.html. Les métriques où **baisser est bon** (poids, IMC,
+UI : `sa*` dans `js/sante.js`. Les métriques où **baisser est bon** (poids, IMC,
 graisses, âge corporel) sont listées dans `saDeltaClass` — c'est ce qui décide
 de la couleur verte ou rouge.
 

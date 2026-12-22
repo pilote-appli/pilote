@@ -38,7 +38,7 @@ liste des transactions, sélecteurs, camembert, top de l'année, récurrents.
 
 Avant, tout se faisait une transaction à la fois, et une catégorie utilisée
 ne se supprimait pas (bouton grisé). Bloc « CHANGEMENTS EN LOT » après les
-catégories dans index.html. Tout se défait par « Annuler » dans le toast qui
+catégories dans `js/comptes-reglages.js`. Tout se défait par « Annuler » dans le toast qui
 suit (10 s, `finToastAnnuler`) : l'état d'avant (`finSnapshot` : catégories,
 transactions, récurrents) est gardé en mémoire seulement.
 * **Supprimer une catégorie ou sous-catégorie utilisée** (`finDeleteCat`,

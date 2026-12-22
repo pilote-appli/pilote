@@ -122,7 +122,7 @@ de 1 000 est divisée par 1 000. Une pesée hors des bornes de Santé est ignor�
 1. **Python n'écrit ni `sports.json` ni `sante.json`.** La page tient SP et SA en
    mémoire et les réécrit en entier : une écriture de Python par-dessous serait
    effacée au prochain enregistrement. `save_garmin_synchro` renvoie séances et
-   pesées ; `gaAjouter` (index.html) les ajoute, enregistre le module, puis
+   pesées ; `gaAjouter` (`js/garmin.js`) les ajoute, enregistre le module, puis
    seulement appelle `save_garmin_vus`. Échec d'enregistrement : rien n'est
    marqué vu, ce sera reproposé.
 2. **`vus`** (5 000 derniers identifiants) : une séance supprimée dans Pilote ne

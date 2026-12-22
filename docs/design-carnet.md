@@ -10,7 +10,7 @@ voit au travers). Essayés puis écartés par Arthur : l'écharpe d'aviateur, le
 lunettes relevées sur le front, « Pilou » écrit sur le ventre. Planche des
 essais (trois styles, quatre humeurs) : artifact privé d'Arthur.
 
-* **Dessin** : `pilouSvg(humeur, tenue)` dans index.html (à côté d'`applyDesign`), SVG
+* **Dessin** : `pilouSvg(humeur, tenue)` dans `src/ui/js/theme.js`, SVG
   fait main dont les couleurs sont des classes `pl-*` tirées de `--accent` par
   `color-mix()` : il suit l'accent et les deux thèmes sans être redessiné.
   Humeurs : `content`, `salut` (bras qui fait trois signes), `joyeux`, `pensif`,
@@ -160,7 +160,7 @@ plutôt qu'un logiciel de bureau.
   `color-mix()` : lisibles quelle que soit la couleur réglée dans les paramètres.
 * **Accent par défaut : fuchsia `#c026d3`** depuis le 14/11/2026 (choix d'Arthur, qui
   n'aimait pas la prune : la pastille juste à sa gauche). À quatre endroits qui doivent
-  rester égaux : `--accent` dans `:root`, `ACCENT_DEFAULT` (index.html, 6e pastille),
+  rester égaux : `--accent` dans `:root`, `ACCENT_DEFAULT` (`js/theme.js`, 6e pastille),
   `DEFAULT_COLOR` dans `appicon.py` et `_DEFAULT_ACCENT` dans `splash.py` ; plus
   `assets/make_icon.py` pour l'icône du build, et le site public (`style.css`, les
   SVG de Pilou). La prune n'est plus une pastille (« n'importe quelle couleur » la

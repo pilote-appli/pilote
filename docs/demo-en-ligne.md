@@ -10,7 +10,7 @@ boutons.
 
 ## Comment ça marche
 
-L'interface est `src/ui/index.html` tel quel. Dans l'app, elle lit par le
+L'interface est `src/ui/` tel quel (`index.html`, `css/`, `js/`). Dans l'app, elle lit par le
 serveur local et écrit par le pont pywebview ; sur le site, aucun des deux
 n'existe. `build/demo/demo.js`, chargé avant tout autre script, les remplace :
 
@@ -45,8 +45,12 @@ Le script copie `src/` dans un dossier temporaire, y écrit Brice
 (`src/donnees_exemple.py`), démarre le vrai serveur de cette copie, ouvre
 l'interface dans Edge (Playwright, `channel="msedge"`) et passe sur chaque
 onglet de la barre latérale, puis sur les indices de comparaison de la courbe.
-Les vraies données ne sont jamais lues. Il écrit `index.html`, `demo.js`,
-`demo-donnees.js` et `vendor/` dans le dossier donné.
+Les vraies données ne sont jamais lues. Il écrit `index.html`, `css/`,
+`js/`, `vendor/`, `demo.js` et `demo-donnees.js` dans le dossier donné. Les adresses de
+`css/` et `js/` portent `?v=<version>` : GitHub Pages garde les fichiers 10 minutes,
+une page neuve ne doit pas prendre les scripts de l'ancienne. Le script sait encore
+fabriquer la démo d'une version d'avant le découpage de l'interface (4.4.93 et avant,
+`docs/interface.md`).
 
 * **Anonymisation** : `/data` rend des chemins du PC dans son `_debug` (ils
   portent le nom de la session Windows). `anonymiser()` les remplace par
