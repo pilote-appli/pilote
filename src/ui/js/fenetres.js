@@ -1,4 +1,4 @@
-/* goTab d'origine, ouverture et fermeture des fenêtres (.ov), clavier et accessibilité. */
+/* goTab d'origine (chaque module le complète), fenêtres (.ov), clavier et accessibilité. */
 "use strict";
 
 /* ─── Tabs ─── */

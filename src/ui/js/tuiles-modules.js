@@ -1,4 +1,4 @@
-/* Tuiles : marchés du jour, agenda, pense-bête, objectif de patrimoine. */
+/* Tuiles : marchés du jour, agenda, pense-bête, objectif de patrimoine, puis dashRender(). */
 "use strict";
 
 /* ── Outils communs des tuiles ──────────────────────────────────────────── */

@@ -1,4 +1,4 @@
-/* Paramètres : sauvegarde sur clé USB, chiffrement, enregistrement des réglages (docs/sauvegarde-usb.md). */
+/* Sauvegarde sur clé USB et son chiffrement (docs/sauvegarde-usb.md), puis ouverture et enregistrement des Paramètres (openSettings, saveConfig). */
 "use strict";
 
 /* ══════════ Sauvegarde externe (clé USB) ══════════ */

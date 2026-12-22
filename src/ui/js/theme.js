@@ -1,4 +1,4 @@
-/* Thème, style Verre, dessin de Pilou et ses tenues, couleur d'accent. */
+/* Thème, dessin de Pilou et ses tenues, couleur d'accent, taille de l'affichage (docs/design-carnet.md). */
 "use strict";
 
 /* ─── Theme clair / sombre ─── */

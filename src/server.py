@@ -1369,6 +1369,10 @@ def _inject_session_token(body: bytes) -> bytes:
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
+    # Envoie chaque morceau tout de suite : sinon le systeme retient les petits
+    # envois quand la connexion est gardee ouverte (_serve_ui)
+    disable_nagle_algorithm = True
+
 
     def log_message(self, fmt, *args):
         pass  # silence
@@ -1671,6 +1675,12 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             body = target.read_bytes()
         except Exception:
             return self._json(404, {"error": "Not found"})
+        # Connexion gardee ouverte pour ces fichiers-la seulement (HTTP/1.1, les
+        # autres reponses restent en 1.0) : la page en charge une cinquantaine,
+        # et une connexion neuve pour chacun ajoutait 0,8 s a l'ouverture
+        self.protocol_version = "HTTP/1.1"
+        self.close_connection = (self.request_version != "HTTP/1.1"
+                                 or self.headers.get("Connection", "").lower() == "close")
         self.send_response(200)
         self._sec_headers()
         self.send_header("Content-Type", ctype)
@@ -1681,6 +1691,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "public, max-age=86400" if dossier == "vendor" else "no-store")
         self.end_headers()
         self.wfile.write(body)
+        del self.protocol_version   # la requete suivante repart du defaut
 
     def _serve_mail(self, ticket: str, images: bool = False):
         with _mail_lock:

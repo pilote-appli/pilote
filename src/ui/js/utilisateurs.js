@@ -1,4 +1,4 @@
-/* Utilisateurs : liste, création, données d'exemple. */
+/* Utilisateurs : liste, création, suppression, données d'exemple (docs/utilisateurs-et-pin.md). */
 "use strict";
 
 /* ─── Utilisateurs Pilote ───

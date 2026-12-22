@@ -1,4 +1,4 @@
-/* PEA : historique Yahoo, courbe du capital, comparaisons, vue d'ensemble. */
+/* PEA : historique Yahoo, courbe du capital, comparaisons, vue d'ensemble (docs/modules/pea.md). */
 "use strict";
 
 /* ─── Performance + camemberts ─── */

@@ -1,4 +1,4 @@
-/* Page d'accueil : salutation et utilisateurs (docs/accueil.md). */
+/* Page d'accueil : salutation, boîte à suggestions, homeRender() (docs/accueil.md). */
 "use strict";
 
 /* ══════════════════════════════════════════════════════════════════════════

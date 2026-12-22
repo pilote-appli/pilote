@@ -1,4 +1,4 @@
-/* Cours de Yahoo par le serveur local, mini-courbes, PER et rendements, message d'état. */
+/* Cours de Yahoo par le serveur local, mini-courbes, PER et rendements (docs/modules/pea.md). */
 "use strict";
 
 /* ─── Serveur local Yahoo Finance (meme origine que la page) ─── */

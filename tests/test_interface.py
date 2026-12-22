@@ -48,6 +48,21 @@ class Interface(unittest.TestCase):
                 if not f.startswith("vendor/"):
                     self.assertEqual(r.getheader("Cache-Control"), "no-store")
 
+    def test_connexion_gardee_ouverte(self):
+        """Tous les fichiers passent par une seule connexion (sans quoi la page
+        s'ouvre bien plus lentement) ; les autres réponses la ferment."""
+        c = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1], timeout=10)
+        self.addCleanup(c.close)
+        c.connect()
+        prise = c.sock
+        for f in CHARGES + ["ping"]:
+            c.request("GET", "/" + f, headers={"Host": "127.0.0.1"})
+            r = c.getresponse()
+            r.read()
+            self.assertEqual(r.status, 200)
+            self.assertEqual(r.version, 10 if f == "ping" else 11, f)
+            self.assertIs(c.sock, None if f == "ping" else prise, f)
+
     def test_aucun_fichier_oublie(self):
         """Un fichier posé dans css/ ou js/ mais que la page ne charge pas."""
         poses = {p.relative_to(UI).as_posix() for d in ("css", "js") for p in (UI / d).glob("*")}
