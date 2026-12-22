@@ -77,7 +77,8 @@ jobs:
           dpkg-deb -c dist/Pilote_Linux.deb > contenu.txt
           # Les pieges de CLAUDE.md, version Linux : sans eux, tout marche en dev
           for f in ./opt/pilote/src/app.py ./opt/pilote/src/ui/index.html \
-                   ./opt/pilote/src/ui/css/pilote.css ./opt/pilote/src/ui/vendor/chart.umd.js \
+                   ./opt/pilote/src/ui/css/pilote.css ./opt/pilote/src/ui/js/socle.js \
+                   ./opt/pilote/src/ui/vendor/chart.umd.js \
                    ./opt/pilote/src/nouveautes.json ./opt/pilote/lib/webview/__init__.py ./opt/pilote/lib/pypdf/__init__.py \
                    ./usr/bin/pilote ./usr/share/applications/pilote.desktop ./usr/share/icons/hicolor/256x256/apps/pilote.png; do
             grep -q " $f$" contenu.txt || { echo "::error title=Paquet::$f absent"; exit 1; }

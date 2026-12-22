@@ -51,8 +51,10 @@ a = Analysis(
     datas=[
         # Embarque l'UI HTML et l'icone dans l'exe
         (str(SRC / "ui" / "index.html"), "ui"),
-        # Style de l'interface : sans cette ligne, l'exe s'ouvre sur une page nue
+        # Style et scripts de l'interface (index.html les charge un par un) :
+        # sans ces deux lignes, l'exe s'ouvre sur une page nue, sans donnees
         (str(SRC / "ui" / "css"),         "ui/css"),
+        (str(SRC / "ui" / "js"),          "ui/js"),
         # Chart.js + polices, servis par server.py sur /vendor/. Sans cette
         # ligne les graphiques disparaissent et la typo retombe sur celle du
         # systeme dans l'exe compile, alors que tout marche en dev : la meme

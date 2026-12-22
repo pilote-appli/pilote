@@ -105,7 +105,7 @@ _PUBLIC_PATHS = {"/", "/index.html", "/ping"}
 # Les fichiers de l'interface, a cote d'index.html : son style, ses scripts, et
 # les composants embarques (Chart.js, polices, icones). Un dossier de plus se
 # declare ici et dans les « datas » de pilote.spec et pilote-mac.spec.
-_UI_DIRS = ("/css/", "/vendor/")
+_UI_DIRS = ("/css/", "/js/", "/vendor/")
 
 # Un GET same-origin n'envoie pas d'Origin ; WebView2 en ajoute parfois un
 # pointant sur notre propre origine. Les deux sont acceptes, rien d'autre.
