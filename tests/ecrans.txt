@@ -1,36 +1,7 @@
-# Écrans photographiés par le test Mac (build-mac.yml, job « ecrans-mac »),
-# sur les données d'exemple de tests/donnees_exemple.py.
-#
-# À METTRE À JOUR À CHAQUE FONCTIONNALITÉ : les écrans qu'elle change.
-# Une ligne par capture : l'onglet (id de goTab, sans « pane- »), puis, si
-# besoin, de combien de pixels faire défiler la page. Pour un écran qui n'est
-# pas un onglet : « js:appel » sans espace, par exemple js:openSettings('general') ;
-# « py:notif » envoie une notification du système avant la capture.
-# « plein » suivi d'une espace en tête de ligne : capture de tout l'écran, Dock
-# compris, au lieu de la seule fenêtre.
-# Trois captures par job (lot), 45 au plus : chaque lot a ses 50 annotations.
-# Tour complet de l'app : tests/ecrans-tour.txt.
-#
-# 4.4.94 : section Simulateurs (deux onglets), comparaisons des courbes, tuiles ;
-# l'interface decoupee (docs/interface.md) part dans la meme version : un ecran
-# par section. Relance du 23/12 : pas de Mac libre chez GitHub au premier essai.
-home
+# essai 5 du test Mac : les ecrans changes par la 4.4.94 (peu de Mac libres)
 sim
 sim 500
 sim-cmp
 sim-cmp 500
 dash
 cto-dash
-pos
-sector
-strat
-fin-month
-pr-overview
-sp-agenda
-pa-vue
-sa-suivi
-ag-cal
-ga-forme
-tc-liste
-js:openSettings('general')
-# essai 4 du test Mac
