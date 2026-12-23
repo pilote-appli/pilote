@@ -1,4 +1,4 @@
-# essai 9 du test Mac : les ecrans changes par la 4.4.94 (peu de Mac libres)
+# captures 1 : app de l'essai 6 (execution 51388598395)
 sim
 sim 500
 sim-cmp
