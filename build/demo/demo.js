@@ -109,11 +109,29 @@
     return;
   }
 
+  /** Les recherches enregistrées (une par mot de RECHERCHES, fabriquer_demo.py) :
+      un nom qui contient ce qui est tapé. */
+  function rechercheDemo(cle) {
+    var q = (new URLSearchParams(cle.split("?")[1] || "").get("q") || "").toLowerCase(), vus = {}, res = [];
+    if (q.length < 2) return res;
+    Object.keys(D.fetch).forEach(function (k) {
+      if (k.split("?")[0] !== "/titres") return;
+      var mot = (new URLSearchParams(k.split("?")[1] || "").get("q") || "").toLowerCase();
+      (JSON.parse(D.fetch[k]).results || []).forEach(function (r) {
+        if (vus[r.symbol] || (mot !== q && (r.nom + " " + r.symbol).toLowerCase().indexOf(q) < 0)) return;
+        vus[r.symbol] = true; res.push(r);
+      });
+    });
+    return res.slice(0, 8);
+  }
+
   function trouver(cle) {
     if (Object.prototype.hasOwnProperty.call(D.fetch, cle)) return D.fetch[cle];
     // Même route, autres paramètres (une autre période de la courbe, une
     // autre liste de titres) : la réponse enregistrée la plus proche
     var chemin = cle.split("?")[0];
+    // Recherche d'un titre : la réponse à un autre mot serait fausse
+    if (chemin === "/titres") return JSON.stringify({ ok: true, results: rechercheDemo(cle), noms: {} });
     var voulus = new URLSearchParams(cle.split("?")[1] || "");
     var mieux = null, score = -1;
     var titres = function (p) { return (p.get("tickers") || "").split(",").filter(Boolean); };

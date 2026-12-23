@@ -24,7 +24,7 @@ Stack : Python + pywebview (fenêtre native avec UI HTML/CSS/JS ; 4.4.1 sous Win
 6.2.1 sur Mac), PyInstaller pour compiler en .exe et en Pilote.app, Inno Setup pour le
 Setup.exe, GitHub Actions pour build + release.
 
-**Version actuelle : 4.4.93** (la vraie : `APP_VERSION` dans `src/app.py`)
+**Version actuelle : 4.4.94** (la vraie : `APP_VERSION` dans `src/app.py`)
 (l'app s'appelait « Suivi PEA » jusqu'à la 4.1.0, le dossier du dépôt jusqu'à la 4.1.1)
 
 Dépôt : `C:\Users\Arthur\Documents\GitHub\Pilote` — branche `main`, remote
@@ -51,7 +51,7 @@ Pilote/
 │   ├── balances.py     # Exports des balances connectées (Withings, Zepp…) pour Santé
 │   ├── releves_crypto.py # Exports des plateformes crypto (Binance, Coinbase, Kraken…) pour la section Crypto
 │   ├── titres_connus.py # Catalogue des titres (ISIN, nom -> ticker) pour l'import (docs/import-releves.md)
-│   ├── titres_listes.py # ~6 400 titres Euronext + Xetra (généré par `python tests/generer_titres.py`)
+│   ├── titres_listes.py # ~7 100 titres Euronext + Xetra (généré par `python tests/generer_titres.py`)
 │   ├── sante.py        # Module « Santé »         (sante.json) + lecture OCR FitDays
 │   ├── ocr_win.ps1     # OCR via Windows.Media.Ocr — appelé par sante.py
 │   ├── patrimoine.py   # Module « Patrimoine »    (patrimoine.json)
@@ -78,7 +78,7 @@ Pilote/
 │   └── ui/
 │       ├── index.html  # La page (~3 100 lignes) : barres, onglets, fenêtres, puis la liste ordonnée des scripts
 │       ├── css/pilote.css # Tout le style
-│       ├── js/         # Le script, 47 fichiers : socle.js d'abord, un par section, demarrage.js en dernier (docs/interface.md)
+│       ├── js/         # Le script, 49 fichiers : socle.js d'abord, un par section, demarrage.js en dernier (docs/interface.md)
 │       └── vendor/     # Chart.js, polices woff2 (drapeaux compris), icônes Phosphor : servis en local (aucun CDN)
 ├── build/
 │   ├── installer.iss   # Script Inno Setup utilisé par la CI (AppVersion à bumper)
@@ -237,6 +237,7 @@ changes une partie, mets à jour sa fiche plutôt que ce fichier.
 | `docs/modules/sante.md` | Santé, lecture des captures FitDays | `sante.py`, `ocr_win.ps1`, `sa*` |
 | `docs/modules/cto.md` | CTO : « compte actif » (écrans du PEA), versements déduits, courtiers et frais, import CSV Trade Republic, plans | `cto.py`, `/isin`, `cto*`, `_cptBasculer`, `COURTIERS`, `pac*` |
 | `docs/modules/crypto.md` | Crypto : compte de `cto.json` marqué `crypto`, section à part, catalogue des cotations en euros, import Trade Republic, tuiles | `CRYPTO_CATALOGUE`, `cryptoCompte`, `ctoComptesTitres`, `crypto-*`, `CRYPTO_ISIN` |
+| `docs/modules/simulateurs.md` | Simulateurs : Mon projet, Comparer, recherche d'un titre par son nom, simulations enregistrées | `sm*`, `cmp*`, `rt*`, `/titres`, `titres_connus.chercher` |
 | `docs/import-releves.md` | import des relevés de toutes banques (PEA et CTO) : CSV conseillé et PDF, formats, pièges par banque, reconnaissance des titres (catalogue, ticker seul) | `releves.py`, `ctoImport*`, `/isin` |
 | `docs/modules/actus.md` | Actus : boîte Gmail en IMAP, code chiffré, mail en iframe sous ticket | `actus.py`, `/actus/mail/`, `ac*` |
 | `docs/modules/agenda.md` | Agenda : calendrier, notes, iCloud en CalDAV (écriture et lecture), synchronisation | `agenda.py`, `ag*`, `save_agenda*` |
@@ -331,6 +332,7 @@ Paramètres.
 | PEA             | dash, pos, sector, div, tx, wish, dep, strat (plus de `perf`)      |
 | CTO « nom » (un par CTO) | cto-dash, cto-pos, cto-sector, cto-div, cto-tx, cto-wish, cto-strat |
 | Crypto          | crypto-dash, crypto-pos, crypto-tx (écrans du PEA, comme un CTO : `docs/modules/crypto.md`) |
+| Simulateurs (id `sec-simu`) | sim (« Mon projet »), sim-cmp (« Comparer ») ; dans Patrimoine jusqu'à la 4.4.93 |
 | Actus           | ac-boite (« Newsletters »), ac-connexion                           |
 | Agenda          | ag-cal (« Calendrier »), ag-notifs (« Notifications »), ag-connexion (« iCloud ») |
 | Pense-bête (id `sec-taches`, « Tâches » jusqu'à la 4.4.73) | tc-liste (« À faire »), tc-faites (« Faites ») ; même liste que la tuile Pense-bête |
@@ -338,7 +340,7 @@ Paramètres.
 | Mes comptes     | fin-month, fin-year                                                |
 | Prêt (nom libre) | pr-overview, pr-pea, pr-av, pr-liv, pr-params                     |
 | Sports          | sp-agenda, sp-goals, sp-stats                                      |
-| Patrimoine      | pa-vue, pa-comptes, sim (Simulateurs, dans le PEA jusqu'à la 4.4.1) |
+| Patrimoine      | pa-vue, pa-comptes                                                 |
 | Santé           | sa-suivi, sa-mesures, sa-goals                                     |
 
 Fonctions : `_injectSidebar()`, `_setActiveSidebar(id)`, `_navToggleSection(secId)`,
@@ -376,6 +378,8 @@ et Tâches après le tableau de bord (`grep -rn "window.goTab = function" src/ui
 * `GET /css/…`, `/js/…`, `/vendor/…` → style, scripts, puis Chart.js, polices et icônes :
   liste blanche d'extensions (`.js`, `.css`, `.woff2`), confiné sous `ui/<dossier>/` ;
   `css/` et `js/` sans cache (`docs/interface.md`)
+* `GET /titres?q=nom[&web=1]` (recherche par nom, cotations en euros) ou `?noms=CW8.PA,…` ;
+  `/history?…&dividendes=1` : cours dividendes réinvestis (`docs/modules/simulateurs.md`)
 * `GET /isin?isin=…&nom=…[&nom2=…&points=date:prix,…&depuis=…]` → cotations en euros
   d'un ISIN, devise vérifiée (et historique comparé aux prix payés), et secteur
   (import du CTO : `docs/modules/cto.md`)
@@ -455,7 +459,7 @@ n'existent plus.
 ## Conventions de code
 
 * L'interface vit dans `src/ui/` : la page dans `index.html`, le style dans
-  `css/pilote.css`, le script dans `js/` (47 fichiers, **ordre de chargement =
+  `css/pilote.css`, le script dans `js/` (49 fichiers, **ordre de chargement =
   ordre des `<script src>`**, noms partagés entre fichiers, `docs/interface.md`). Les
   modules sont des fichiers à part, préfixés (`fin*`, `sp*`, `pr*`, `sa*`, `pa*`, `ac*`,
   `cto*`, `dash*`, `sv*`, `home*`, `ag*`, `ga*`, `tc*` ; `rg*` pour la recherche Ctrl+K, `an*` pour

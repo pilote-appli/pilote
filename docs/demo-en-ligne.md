@@ -44,7 +44,8 @@ python build/demo/fabriquer_demo.py ..\pilote-appli.github.io\demo
 Le script copie `src/` dans un dossier temporaire, y écrit Brice
 (`src/donnees_exemple.py`), démarre le vrai serveur de cette copie, ouvre
 l'interface dans Edge (Playwright, `channel="msedge"`) et passe sur chaque
-onglet de la barre latérale, puis sur les indices de comparaison de la courbe.
+onglet de la barre latérale, puis sur les indices de comparaison de la courbe et
+quelques recherches de titres (`RECHERCHES` : les seules que la démo connaisse).
 Les vraies données ne sont jamais lues. Il écrit `index.html`, `css/`,
 `js/`, `vendor/`, `demo.js` et `demo-donnees.js` dans le dossier donné. Les adresses de
 `css/` et `js/` portent `?v=<version>` : GitHub Pages garde les fichiers 10 minutes,

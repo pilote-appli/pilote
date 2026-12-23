@@ -31,6 +31,8 @@ import time
 ICI = os.path.dirname(os.path.abspath(__file__))
 DEPOT = os.path.abspath(os.path.join(ICI, "..", ".."))
 
+RECHERCHES = ["msci world", "nasdaq", "cac 40", "airbus", "lvmh", "or physique", "apple", "nvidia"]
+
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
        "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; "
        "object-src 'none'; base-uri 'none'; form-action 'none'")
@@ -119,6 +121,15 @@ def enregistrer(tmp):
             c.click(); await new Promise(r => setTimeout(r, 2500)); c.click();
           }
         }""")
+        # Simulateurs : quelques recherches, et l'historique du premier résultat
+        # de chacune (la démo n'a pas de serveur pour en chercher d'autres)
+        page.evaluate("""async mots => {
+          if (typeof _cmpCharger !== "function") return;   // version d'avant la 4.4.94
+          for (const m of mots) {
+            const r = await (await fetch(`http://127.0.0.1:${_PEA_PORT}/titres?q=${encodeURIComponent(m)}`)).json();
+            await Promise.all((r.results || []).slice(0, 2).map(t => _cmpCharger(t.symbol).catch(() => null)));
+          }
+        }""", RECHERCHES)
         page.wait_for_load_state("networkidle")
         time.sleep(1.0)
         nav.close()

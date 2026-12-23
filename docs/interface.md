@@ -26,7 +26,9 @@ par `server.py`. On modifie un fichier, on relance Pilote.
 | `expositions.js` | Onglet Expositions : pays, secteurs et entreprises, composition des ETF |
 | `pea-envies-versements.js` | PEA : Wishlist et versements |
 | `cours.js` | Cours de Yahoo par le serveur local, mini-courbes, PER et rendements |
-| `simulateurs.js` | Onglet Simulateurs (section Patrimoine) |
+| `recherche-titres.js` | Champ « trouver un titre par son nom » (Simulateurs, courbes du PEA et des CTO) |
+| `simulateurs.js` | Simulateurs : « Mon projet », simulations enregistrées, tuiles |
+| `comparateur.js` | Simulateurs : « Comparer » |
 | `fenetres.js` | goTab d'origine (chaque module le complète), fenêtres (.ov), clavier et accessibilité |
 | `pea-saisies.js` | PEA : saisie et suppression des positions, transactions, dividendes, envies et versements |
 | `utilisateurs.js` | Utilisateurs : liste, création, suppression, données d'exemple |

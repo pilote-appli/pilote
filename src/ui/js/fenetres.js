@@ -16,7 +16,8 @@ function goTab(n) {
   if (n==="dash") renderPerf();
   if (n==="sector") renderSectors();
   if (n==="div") renderDividends();
-  if (n==="sim" && typeof _initSimulateurs === "function") _initSimulateurs();
+  if (n==="sim") smOuvrir();
+  if (n==="sim-cmp") cmpOuvrir();
   if (n==="strat" && typeof pacRender === "function") pacRender();
   if (n==="strat" && typeof peRender === "function") peRender();
   if (n==="dash" && typeof dashRenderOverview === "function") dashRenderOverview();
@@ -25,7 +26,7 @@ function goTab(n) {
   // Actualiser n'a de sens que là où des cours s'affichent (l'Accueil n'a pas de section)
   const _secCours = typeof _navSectionOf === "function" ? _navSectionOf(onglet) : null;
   document.body.classList.toggle("sans-cours", !!_secCours &&
-    !["sec-pea", "sec-cto", "sec-crypto", "sec-patri", "sec-pret"].includes(_secCours.id));
+    !["sec-pea", "sec-cto", "sec-crypto", "sec-simu", "sec-patri", "sec-pret"].includes(_secCours.id));
   // Ici et pas dans un patch de goTab : chaque patch appelle cette version
   // d'origine, le fil d'Ariane suit donc tous les chemins de navigation.
   if (typeof _updateCrumb === "function") _updateCrumb(onglet);

@@ -263,7 +263,7 @@ const PILOU_TENUE_MOIS = ["galette", "ski", "cire", "paques", "jardin", "musique
 /* Section -> tenue. Accueil en costard (choix d'Arthur) ; sections absentes :
    Pilou sans tenue. Agenda : le mois affiché ; Sports : le plâtre tant
    qu'une blessure dure aujourd'hui. */
-const PILOU_TENUE_SECTION = { "sec-pea": "costard", "sec-cto": "costard", "sec-crypto": "costard",
+const PILOU_TENUE_SECTION = { "sec-pea": "costard", "sec-cto": "costard", "sec-crypto": "costard", "sec-simu": "costard",
   "sec-sport": "sport", "sec-sante": "sante", "sec-comptes": "gilet", "sec-patri": "peignoir", "sec-actus": "reporter",
   "sec-garmin": "coach", "sec-taches": "postits" };
 function pilouTenueDe(tabId) {

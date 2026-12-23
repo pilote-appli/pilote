@@ -77,7 +77,7 @@ import splash
 
 
 APP_NAME    = "Pilote"
-APP_VERSION = "4.4.93"
+APP_VERSION = "4.4.94"
 SINGLE_INSTANCE_PORT = 50317          # port arbitraire pour le verrou single-instance
 WINDOW_MIN_SIZE      = (960, 640)
 

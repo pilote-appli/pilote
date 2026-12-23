@@ -212,7 +212,8 @@ nouveau ou une panne.
   rappel dans l'Agenda, réseau coupé).
 * Données de Brice : `garmin.json` avec 30 jours de forme (compte pas
   connecté), le cycle coché, quelques séances avec `garminId` dont un record, un
-  objectif de performance à valider, les six tuiles Garmin en tête.
+  objectif de performance à valider, les six tuiles Garmin en tête (sans la tuile
+  Cycle, retirée de son accueil le 23/12/2026 à la demande d'Arthur).
 
 ### Essai avec une vraie clé (03/11/2026)
 

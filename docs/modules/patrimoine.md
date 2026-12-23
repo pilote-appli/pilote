@@ -123,10 +123,4 @@ Vérifié au banc le 14/10/2026 : 180 000 € et 142 300 € → valeur nette 37
 patrimoine net augmenté de 37 700 € ; bien sans crédit = une seule ligne ; à
 1024 px et 1366 px, en thème clair et sombre (contraste 5,96:1 au plus bas).
 
-## Onglet Simulateurs (4.4.2)
-
-Projection de versements, objectifs et comparateur d'actifs (`pane-sim`,
-`_initSimulateurs`) : dans le PEA jusqu'à la 4.4.1, déplacés ici à la demande
-d'Arthur (12/10/2026). Ils ne lisent aucun compte ; leurs saisies restent dans
-`S.uiPrefs.simulators`, et l'onglet garde son id `sim` (onglet masqué, cartes
-`card-sim-*`). Le PEA est dans `S` quand ils s'ouvrent (onglet hors CTO).
+Les Simulateurs, ici de la 4.4.2 à la 4.4.93, ont leur section : `docs/modules/simulateurs.md`.

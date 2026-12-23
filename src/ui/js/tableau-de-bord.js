@@ -220,6 +220,15 @@ const DASH_WIDGETS = [
     ready() { return !_dashMarchesAttente; },
   },
   {
+    // « Mon projet » (section Simulateurs) : même calcul que l'onglet, smResultat
+    id: "sim-projet", label: "Mon projet", module: "Simulateurs", tab: "sim",
+    render() { return smTuileProjet(); },
+  },
+  {
+    id: "sim-objectif", label: "Date de l'objectif", module: "Simulateurs", tab: "sim",
+    render() { return smTuileObjectif(); },
+  },
+  {
     id: "actus", label: "Newsletters non lues", module: "Actus", tab: "ac-boite",
     render() {
       if (typeof acConnecte !== "function" || !acConnecte()) return null;
@@ -754,7 +763,7 @@ const DASH_DEFAUT = ["pea", "sport", "sport-goal"];   // l'accueil historique
    Patrimoine (lignes « auto ») s'ajoute ici. */
 const TUILES_A_COURS = new Set(["pea", "pea-valeur", "prochain-achat", "pea-wish",
   "bourse-totale", "bourse-perf", "marches", "patrimoine", "pa-repartition",
-  "pa-an", "pa-objectif", "pret-gains"]);
+  "pa-an", "pa-objectif", "pret-gains", "sim-projet", "sim-objectif"]);
 
 function dashConfig() {
   const p = (typeof S !== "undefined" && S && S.uiPrefs) ? S.uiPrefs : {};
@@ -812,6 +821,7 @@ function dashModuleReady(mod) {
     case "CTO":        return _ctoBootstrapped;
     case "Crypto":     return _ctoBootstrapped;
     // Module CTO masqué : jamais chargé, la tuile n'a pas à l'attendre
+    case "Simulateurs": return smComptesLus();
     case "Bourse":     return !!window._peaPv && (_ctoBootstrapped || !_modulesVisibles().has("sec-cto"));
     // Boîte connectée : attendre le premier relevé (réussi ou non)
     case "Actus":      return _acBootstrapped && (!acConnecte() || !!AC.majA || !!AC.erreur);

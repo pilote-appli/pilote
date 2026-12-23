@@ -83,6 +83,59 @@ class PinFreine(unittest.TestCase):
         self.assertNotIn(server._SESSION_TOKEN, page)
 
 
+class Simulateurs(unittest.TestCase):
+    """/titres (recherche par nom) et /history avec les dividendes. Sans internet :
+    Yahoo est remplacé par une réponse écrite ici."""
+    _get = PinFreine._get
+
+    def setUp(self):
+        self.httpd = server.http.server.ThreadingHTTPServer(("127.0.0.1", 0), server._Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.addCleanup(self.httpd.server_close)
+        self.addCleanup(self.httpd.shutdown)
+        self.addCleanup(server._history_cache.clear)
+        server._history_cache.clear()
+
+    def test_recherche_dans_le_catalogue(self):
+        st, d = self._get("/titres?q=airbus")
+        self.assertEqual(st, 200)
+        self.assertEqual(d["results"][0]["symbol"], "AIR.PA")
+        self.assertEqual(self._get("/titres?q=a")[1]["results"], [])
+        self.assertNotEqual(self._get("/titres?q=airbus", jeton=False)[0], 200)
+
+    def test_noms_de_tickers(self):
+        _, d = self._get("/titres?noms=EPA:CW8,RIEN.PA")
+        self.assertEqual(d["noms"], {"EPA:CW8": "Amundi MSCI World Swap UCITS ETF EUR Acc", "RIEN.PA": ""})
+
+    def test_yahoo_complete_sans_doublon(self):
+        self.addCleanup(setattr, server, "_yahoo_search_brut", server._yahoo_search_brut)
+        server._yahoo_search_brut = lambda q: [
+            {"symbol": "ZZZ.PA", "quoteType": "EQUITY", "longname": "Zzzz Fictif SA"},
+            {"symbol": "ZZZ.VI", "quoteType": "EQUITY", "longname": "Zzzz Fictif"},      # la même société
+            {"symbol": "ZZZ.L", "quoteType": "EQUITY", "longname": "Zzzz en livres"},     # pas en euros
+            {"symbol": "ZZ=F", "quoteType": "FUTURE", "longname": "Zzzz à terme"}]
+        self.assertEqual([r["symbol"] for r in server.chercher_titres("zzzz fictif", True)], ["ZZZ.PA"])
+        server._yahoo_search_brut = lambda q: [
+            {"symbol": "NVDA", "quoteType": "EQUITY", "longname": "NVIDIA Corporation"}]
+        self.assertEqual(server.chercher_titres("NVDA", True)[0]["symbol"], "NVD.DE")
+
+    def test_dividendes_gardes_a_part(self):
+        vu = []
+
+        def yahoo(ytk, range_param="max", interval="1d", since=None, ajuste=False):
+            vu.append(ajuste)
+            return {"dates": ["2026-01-02", "2026-01-05"], "closes": [9.0, 11.0] if ajuste else [10.0, 11.0]}
+        self.addCleanup(setattr, server, "fetch_yahoo_history", server.fetch_yahoo_history)
+        server.fetch_yahoo_history = yahoo
+        for _ in range(2):         # la seconde fois : du cache, chacun le sien
+            self.assertEqual(self._get("/history?tickers=CAC.PA&range=5y")[1]["history"]["CAC.PA"]["closes"][0], 10.0)
+            self.assertEqual(self._get("/history?tickers=CAC.PA&range=5y&dividendes=1")[1]
+                             ["history"]["CAC.PA"]["closes"][0], 9.0)
+        self.assertEqual(vu, [False, True])
+        # Ceux du comparateur ne partent pas dans pea_data.json (_cache)
+        self.assertEqual(list(server.dump_cache()["history"]), ["CAC.PA::5y"])
+
+
 def tearDownModule():
     shutil.rmtree(_TMP, ignore_errors=True)
 

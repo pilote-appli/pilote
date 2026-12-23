@@ -424,7 +424,7 @@ const DASH_ICONS = {
   "PEA": "chart-line-up", "Patrimoine": "bank", "Sports": "person-simple-run",
   "Santé": "heartbeat", "Prêt": "hand-coins",
   "Sauvegarde": "usb", "Comptes": "wallet", "CTO": "briefcase", "Crypto": "currency-btc",
-  "Bourse": "globe-hemisphere-west", "Actus": "newspaper", "Pense-bête": "note-pencil",
+  "Bourse": "globe-hemisphere-west", "Simulateurs": "calculator", "Actus": "newspaper", "Pense-bête": "note-pencil",
   "Agenda": "calendar-blank", "Bilan": "chart-bar", "Garmin": "watch", "Montres": "watch",
 };
 function dashIcon(w) {

@@ -54,14 +54,59 @@ class Cotations(unittest.TestCase):
         self.assertGreater(len(TITRES), 5000)
         isins = {t[0] for t in TITRES}
         self.assertGreater(sum(i.startswith("US") for i in isins), 700)
-        for isin, sym, nom, genre in TITRES:
+        for isin, sym, nom, genre, complet, poids in TITRES:
             self.assertRegex(isin, r"^[A-Z]{2}[A-Z0-9]{9}\d$")
             self.assertRegex(sym, r"^[A-Z0-9-]+\.(PA|AS|BR|LS|MI|IR|DE)$")
             self.assertIn(genre, ("action", "etf", "etc", "etn"))
+            self.assertTrue(complet)
+            self.assertTrue(0 <= poids <= 99)
 
     def test_catalogue_a_la_main(self):
         isins = [t[0] for t in titres_connus.TITRES]
         self.assertEqual(len(isins), len(set(isins)), "ISIN en double")
+
+
+class RechercheParNom(unittest.TestCase):
+    """Le champ des Simulateurs et des courbes : un nom suffit, sans ticker."""
+    def premiers(self, q, n=8):
+        return [r["symbol"] for r in titres_connus.chercher(q, n)]
+
+    def test_noms_courants(self):
+        for q, sym in (("airbus", "AIR.PA"), ("Apple", "APC.DE"), ("l'oréal", "OR.PA"), ("lvmh", "MC.PA"),
+                       ("hermès", "RMS.PA"), ("total", "TTE.PA"), ("nvidia", "NVD.DE")):
+            with self.subTest(q):
+                self.assertEqual(self.premiers(q)[0], sym)
+
+    def test_etf_par_leur_indice(self):
+        self.assertIn("CW8.PA", self.premiers("amundi msci world", 5))
+        self.assertIn("WPEA.PA", self.premiers("msci world pea", 5))
+        self.assertIn("NPEA.PA", self.premiers("nasdaq pea", 5))
+        for q in ("s&p 500", "sp500", "S&P500", "sp 500"):
+            with self.subTest(q):
+                self.assertIn("SXR8.DE", self.premiers(q))
+
+        self.assertEqual(self.premiers("world")[0], "VWCE.DE")   # le ticker WORLD est un petit ETF
+
+    def test_mots_francais(self):
+        self.assertIn("PPFB.DE", self.premiers("or physique"))
+        self.assertIn("CSH.PA", self.premiers("euro monétaire"))
+        self.assertIn("PAEEM.PA", self.premiers("emergents pea"))
+
+    def test_ticker_et_isin_acceptes(self):
+        for q in ("CW8", "cw8.pa", "EPA:CW8", "LU1681043599"):
+            with self.subTest(q):
+                self.assertEqual(self.premiers(q)[0], "CW8.PA")
+        self.assertEqual(titres_connus.nom_de("CW8.PA"), "Amundi MSCI World Swap UCITS ETF EUR Acc")
+        self.assertEqual(titres_connus.nom_de("RIEN.PA"), "")
+
+    def test_rien_d_inutile(self):
+        self.assertEqual(self.premiers(""), [])
+        self.assertEqual(self.premiers("a"), [])
+        self.assertEqual(self.premiers("xyzzy truc machin"), [])
+        for q in ("world", "nasdaq", "airbus"):
+            syms = self.premiers(q)
+            self.assertEqual(len(syms), len(set(syms)))
+            self.assertLessEqual(len(syms), 8)
 
 
 if __name__ == "__main__":
