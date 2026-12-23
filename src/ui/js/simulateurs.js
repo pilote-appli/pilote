@@ -270,7 +270,7 @@ function _smTracer(r) {
       },
       scales: {
         x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 11, font: { size: 10.5 },
-             callback: (v, i) => annees ? String(smDate(i).getFullYear()) : smMoisAn(smDate(i), true) },
+             callback: v => annees ? String(smDate(v).getFullYear()) : smMoisAn(smDate(v), true) },
              afterBuildTicks: a => { if (annees) a.ticks = a.ticks.filter(t => t.value % 12 === 0); } },
         y: { beginAtZero: true, ticks: { maxTicksLimit: 6, font: { size: 10.5 }, callback: v => smEur(v) } },
       },
