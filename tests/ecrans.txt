@@ -1,4 +1,4 @@
-# captures 2 : app de l'essai 6 (execution 51388598395)
+# captures 3 : app de l'essai 6 (execution 51388598395)
 sim
 sim 500
 sim-cmp
