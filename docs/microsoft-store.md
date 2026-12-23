@@ -103,7 +103,7 @@ puis désinstalle et vérifie que les données sont restées.
   page Playwright sur une copie isolée de `src/` (pont remplacé par la vraie
   classe `Api`, lectures seules) : appeler `_setActiveSidebar` après `goTab`,
   sinon la barre latérale reste sur Accueil.
-* 22/12/2026, soumission n° 13 (brouillon, 4.4.93) : fiche réécrite, elle commence
+* 22/12/2026, soumission n° 13 (4.4.93), envoyée le soir même : fiche réécrite, elle commence
   par le budget (montres, agenda et pense-bête y sont ; le prêt n'y est jamais cité),
   11 points forts, 7 mots clés, 7 captures refaites **sans le module Prêt**, « Mes
   comptes » en premier. Textes, page à copier et script des captures :
@@ -111,3 +111,13 @@ puis désinstalle et vérifie que les données sont restées.
   Captures de l'app\Microsoft Store (22-12-2026)`. Piège : les mots clés ne sont
   gardés que si l'on sort du champ (Tab) avant d'enregistrer ; rouvrir la fiche
   pour vérifier.
+  Remplacer le paquet vide la justification de `runFullTrust` (Options de
+  soumission passe à « Incomplet ») et Microsoft n'affiche plus l'ancienne : la
+  recoller à chaque fois. Texte validé par Arthur (481 signes, 500 au plus) :
+  « Pilote is a classic Win32 desktop app (Python + WebView2) packaged as MSIX, so
+  it must run in full trust. It uses this to: run its local server on 127.0.0.1,
+  which displays the interface; store the user's data in their own folder
+  (C:\Users\<name>\Pilote) so it survives uninstall; read screenshots chosen by the
+  user with Windows OCR via PowerShell; create PDF reports with Microsoft Edge;
+  back up to a USB drive if the user asks. No administrator rights, no account, no
+  telemetry. »
