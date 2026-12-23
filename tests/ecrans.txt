@@ -13,7 +13,7 @@
 #
 # 4.4.94 : section Simulateurs (deux onglets), comparaisons des courbes, tuiles ;
 # l'interface decoupee (docs/interface.md) part dans la meme version : un ecran
-# par section.
+# par section. Relance du 23/12 : pas de Mac libre chez GitHub au premier essai.
 home
 sim
 sim 500
