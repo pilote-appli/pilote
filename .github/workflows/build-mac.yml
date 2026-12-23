@@ -17,17 +17,412 @@ permissions:
   contents: read
 
 jobs:
+  build-mac:
+    runs-on: macos-15          # puce Apple
+    timeout-minutes: 40        # une etape figee ne garde pas la machine 6 h
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Build app (PyInstaller)
+        # Les journaux ne se lisent qu'avec un compte : en cas d'echec, la fin
+        # du journal sort en annotation, lisible par l'API publique
+        run: |
+          set +e
+          python -m PyInstaller build/pilote-mac.spec --clean --noconfirm > build.log 2>&1
+          CODE=$?
+          if [ $CODE -ne 0 ]; then
+            MSG=$(tail -n 40 build.log | python -c "import sys; print(sys.stdin.read().replace('%', '%25').replace(chr(13), '%0D').replace(chr(10), '%0A'))")
+            echo "::error title=PyInstaller::$MSG"
+          fi
+          exit $CODE
+
+      - name: Check bundle
+        run: |
+          test -x dist/Pilote.app/Contents/MacOS/Pilote
+          ls dist/Pilote.app/Contents/Resources/ui/
+          ls dist/Pilote.app/Contents/Resources/ui/vendor/
+          # verifies aussi par le job mac de release.yml
+          test -f dist/Pilote.app/Contents/Resources/ui/css/pilote.css
+          test -f dist/Pilote.app/Contents/Resources/ui/js/socle.js
+          test -f dist/Pilote.app/Contents/Resources/nouveautes.json
+          echo "::notice title=Bundle::$(du -sh dist/Pilote.app | cut -f1) - ui et vendor presents"
+
+      - name: Launch and check
+        run: |
+          DONNEES="$HOME/Library/Application Support/Pilote/Donnees"
+          # Un Mac ordinaire n'a pas le Python de la machine de GitHub, ou l'app
+          # compilee cherche ses certificats : on les cache pendant le test, pour
+          # verifier le repli de plateforme.certificats_mac (docs/mac.md)
+          CERT=$(python -c "import ssl; print(ssl.get_default_verify_paths().openssl_cafile)")
+          sudo mv "$CERT" "$CERT.cache" && echo "::notice title=Certificats::$CERT cache pendant le test"
+          # Une « cle » pour l'essai USB d'app.py (_diag_usb) : image disque FAT
+          hdiutil create -size 20m -fs MS-DOS -volname CLETEST -o cle.dmg > /dev/null
+          hdiutil attach cle.dmg > /dev/null || echo "image disque non montee"
+          # PILOTE_DIAG : app.py ecrit le journal de demarrage de la page (« [diag] »)
+          PILOTE_DIAG=1 dist/Pilote.app/Contents/MacOS/Pilote > pilote.log 2>&1 &
+          PID=$!
+
+          # 1. Le serveur local repond
+          UP=""
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:7438/ping > /dev/null 2>&1; then UP="$i"; break; fi
+            sleep 1
+          done
+          # 2. L'interface a fini de demarrer (ligne ecrite par reveal_main_window)
+          for i in $(seq 1 40); do
+            grep -q "fenetre ouverte" pilote.log && break
+            sleep 1
+          done
+          sleep 5
+          screencapture -x capture.png || echo "capture impossible"
+
+          VENDOR=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:7438/vendor/chart.umd.js || true)
+          OUVERTE=$(grep -o "fenetre ouverte ([a-z]*)" pilote.log || echo "pas de ligne")
+          # (10 annotations au plus par etape : une seule pour serveur et interface)
+          echo "::notice title=Serveur::ping ${UP:-KO} s - /vendor/chart.umd.js HTTP $VENDOR - $OUVERTE"
+          echo "::notice title=Donnees::$(ls "$DONNEES" 2>/dev/null | tr '\n' ' ' || echo absent)"
+          # 3. Le journal de demarrage de la page, ecrit 30 s apres le lancement
+          for i in $(seq 1 40); do
+            grep -q "\[diag\]" pilote.log && break
+            sleep 1
+          done
+          echo "::notice title=Diag::$(grep "\[diag\]" pilote.log | head -c 3000 || echo absent)"
+          # 4. Certificats HTTPS (Yahoo, Gmail, GitHub), essayes par app.py
+          #    16 s apres le lancement ; jusqu'a 60 s si le reseau traine
+          for i in $(seq 1 60); do
+            grep -q "\[https\] cours" pilote.log && break
+            sleep 1
+          done
+          echo "::notice title=HTTPS::$(grep -E "\[https\]|Yahoo/query" pilote.log | tr '\n' ' ' | head -c 3000 || echo absent)"
+          # 5. Fenetre et fermeture (app.py, _diag_fenetre a 45 s) : apres
+          #    « Quitter » (comme Cmd+Q), l'app doit ecrire ce qui attendait et
+          #    se fermer seule
+          for i in $(seq 1 60); do
+            grep -qE "\[fenetre\] (Quitter|KO)" pilote.log && break
+            sleep 1
+          done
+          FIN="encore ouverte apres 20 s"
+          for i in $(seq 1 20); do
+            if ! kill -0 $PID 2>/dev/null; then FIN="fermee seule en $i s"; break; fi
+            sleep 1
+          done
+          ECRIT=$(grep -l "ecrit avant de quitter" "$DONNEES"/users/*/pea_data.json 2>/dev/null | wc -l | tr -d ' ')
+          MAXI=$(grep -ho '"windowMaximized": *[a-z]*' "$DONNEES"/users/*/pea_data.json 2>/dev/null | head -1)
+          echo "::notice title=Fenetre::$(grep -E "\[fenetre\]|\[app\] fermeture" pilote.log | tr '\n' ' ' | head -c 3000)"
+          # Bibliotheques embarquees, et filtre du selecteur de fichiers (_diag_fichiers, 36 s)
+          echo "::notice title=Modules::$(grep -E "\[(module|fichiers)\]" pilote.log | tr '\n' ' ' || echo absent)"
+          echo "::notice title=Fermeture::$FIN ; ecriture en attente retrouvee dans $ECRIT pea_data.json ; $MAXI"
+          # Essai USB d'app.py (_diag_usb, 25 s apres le lancement) : fini a ce stade
+          echo "::notice title=USB::$(grep "\[usb\]" pilote.log | tr '\n' ' ' | head -c 3000 || echo absent)"
+          # Lecture d'images, Trousseau, rapport (app.py, _diag_mac_divers a 30 s).
+          # (remplace le journal brut : 10 annotations au plus par etape)
+          echo "::notice title=Divers::$(grep -E "\[(ocr|trousseau|rapport)\]" pilote.log | tr '\n' ' ' | head -c 3000 || echo absent)"
+
+          kill $PID 2>/dev/null || true
+          sleep 2
+          sudo mv "$CERT.cache" "$CERT" 2>/dev/null || true
+
+          # Echecs bloquants : serveur muet, erreur JavaScript au demarrage de
+          # la page (journal [diag]), donnees au mauvais endroit
+          test -n "$UP"
+          if grep "\[diag\]" pilote.log | grep -q "ERREUR "; then echo "::error title=Diag::erreur JavaScript au demarrage"; exit 1; fi
+          test -d "$DONNEES"
+          test ! -e dist/Pilote.app/Contents/MacOS/Donnees
+
+      - name: Update test
+        # Mise a jour faite par Pilote lui-meme (updater._installer_mac) : l'app
+        # du build est posee dans /Applications, une « nouvelle version » (la
+        # meme, plus un fichier temoin) est servie en local comme une release
+        # 99.0.0 ; Pilote doit la telecharger, se remplacer et se relancer.
+        if: always()
+        run: |
+          rm -rf /Applications/Pilote.app
+          ditto dist/Pilote.app /Applications/Pilote.app
+          rm -rf maj && mkdir maj && ditto dist/Pilote.app maj/Pilote.app
+          echo "version d'essai" > maj/Pilote.app/Contents/Resources/temoin-maj.txt
+          codesign --force --deep -s - maj/Pilote.app > /dev/null 2>&1 || true
+          (cd maj && ditto -c -k --keepParent Pilote.app ../Pilote_Mac.zip)
+          # Serveur de la fausse release : sans getfqdn, comme celui de Pilote sur
+          # Mac, pour que la question « reseau local » de la capture ne vienne
+          # pas du test lui-meme
+          python -c "import http.server as h, socketserver as s
+          class S(h.ThreadingHTTPServer):
+              def server_bind(self):
+                  s.TCPServer.server_bind(self); self.server_name, self.server_port = self.server_address[:2]
+          S(('127.0.0.1', 8765), h.SimpleHTTPRequestHandler).serve_forever()" > http.log 2>&1 &
+          SRV=$!
+          PILOTE_DIAG=1 PILOTE_MAJ_ESSAI="http://127.0.0.1:8765/Pilote_Mac.zip|99.0.0" \
+            /Applications/Pilote.app/Contents/MacOS/Pilote > maj.log 2>&1 &
+          PID=$!
+          FIN="toujours ouverte apres 90 s"
+          for i in $(seq 1 90); do
+            if ! kill -0 $PID 2>/dev/null; then FIN="fermee apres $i s"; break; fi
+            sleep 1
+          done
+          # Le script remplace l'app puis la relance par « open »
+          RELANCE="pas relancee"
+          for i in $(seq 1 40); do
+            if pgrep -f "/Applications/Pilote.app/Contents/MacOS/Pilote" > /dev/null; then RELANCE="relancee"; break; fi
+            sleep 1
+          done
+          # L'app relancee peut prendre 7439 : juste apres la fermeture de
+          # l'ancienne, 7438 garde des connexions en attente (TIME_WAIT)
+          PING="aucun port de 7438 a 7445 apres 60 s"
+          for i in $(seq 1 60); do
+            for P in 7438 7439 7440 7441 7442 7443 7444 7445; do
+              if curl -fsS http://127.0.0.1:$P/ping > /dev/null 2>&1; then PING="200 sur $P en $i s"; break 2; fi
+            done
+            sleep 1
+          done
+          sleep 3
+          screencapture -x capture-maj.png || true
+          # Relancee par le Finder (open), Pilote fait demander par macOS l'acces
+          # au reseau local : ses connexions, et ce que macOS en a note
+          NPID=$(pgrep -f "/Applications/Pilote.app/Contents/MacOS/Pilote" | head -1)
+          echo "::notice title=Sockets::$(lsof -nP -a -p "$NPID" -i 2>/dev/null | tail -n +2 | awk '{print $8, $9, $10}' | sort | uniq -c | tr '\n' ' ' | head -c 2500)"
+          echo "::notice title=Reseau local::$(log show --last 3m --style compact --predicate 'eventMessage CONTAINS[c] "local network" OR eventMessage CONTAINS[c] "LocalNetwork" OR process == "nehelper"' 2>/dev/null | grep -v '^Timestamp' | tail -n 30 | tr '\n' ' ' | head -c 3500)"
+          TEMOIN=$(test -f /Applications/Pilote.app/Contents/Resources/temoin-maj.txt && echo "nouvelle version en place" || echo "ancienne version")
+          RESTE=$(ls -d /Applications/Pilote.app.ancienne 2>/dev/null && echo "ancienne app restee" || echo "ancienne app retiree")
+          echo "::notice title=Mise a jour::$FIN ; $RELANCE (ping $PING) ; $TEMOIN ; $RESTE ; $(grep "\[maj\]" maj.log | tr '\n' ' ' | head -c 1500)"
+          echo "::notice title=Mise a jour (journaux)::$(tail -c 600 "$HOME/Library/Logs/Pilote/update_sh.log" 2>/dev/null | tr '\n' ' ') | $(grep "INSTALL" "$HOME/Library/Logs/Pilote/update.log" 2>/dev/null | tail -n 6 | tr '\n' ' ' | head -c 1500)"
+          # Refus de l'acces au reseau local (« Don't Allow ») : Pilote doit
+          # marcher quand meme (127.0.0.1 et internet n'en dependent pas)
+          REFUS=$(osascript <<'OSA' 2>&1
+          tell application "System Events"
+            set n to 0
+            repeat with p in (every process)
+              try
+                repeat with w in (every window of p)
+                  try
+                    repeat with b in (every button of w)
+                      if name of b is in {"Don’t Allow", "Don't Allow", "Ne pas autoriser"} then
+                        click b
+                        set n to n + 1
+                      end if
+                    end repeat
+                  end try
+                end repeat
+              end try
+            end repeat
+            return n
+          end tell
+          OSA
+          )
+          pkill -f "/Applications/Pilote.app/Contents/MacOS/Pilote" || true
+          sleep 4
+          # Relance par le Finder, avec le diagnostic : page, internet, et une
+          # nouvelle demande eventuelle (capture)
+          open -n --env PILOTE_DIAG=1 --stdout "$PWD/apres-refus.log" --stderr "$PWD/apres-refus.log" /Applications/Pilote.app
+          for i in $(seq 1 50); do
+            grep -q "\[diag\]" apres-refus.log 2>/dev/null && grep -q "\[https\] cours" apres-refus.log 2>/dev/null && break
+            sleep 1
+          done
+          screencapture -x capture-maj.png || true
+          echo "::notice title=Apres refus::boutons refuses : $REFUS ; $(grep -E "\[diag\]|\[https\] (reglages|cours)" apres-refus.log | tr '\n' ' ' | head -c 2500)"
+          pkill -f "/Applications/Pilote.app/Contents/MacOS/Pilote" || true
+          kill $SRV 2>/dev/null || true
+          exit 0
+
+      - name: Install test (Terminal)
+        continue-on-error: true
+        timeout-minutes: 8
+        # Installation en une ligne (README) : un fichier telecharge par curl ne
+        # porte pas la marque de quarantaine, donc ni « Ouvrir quand meme », ni
+        # copie en lecture seule (App Translocation), ni « endommage ». Essai sur
+        # la vraie derniere release ; en regard, la meme app marquee comme
+        # telechargee par un navigateur.
+        if: always()
+        run: |
+          pkill -f "Pilote.app/Contents/MacOS/Pilote" || true
+          rm -rf /Applications/Pilote.app
+          sleep 2
+          echo "::notice title=Gatekeeper::$(spctl --status 2>&1)"
+          curl -fL https://github.com/pilote-appli/pilote/releases/latest/download/Pilote_Mac.zip -o /tmp/Pilote_Mac.zip && ditto -x -k /tmp/Pilote_Mac.zip /Applications && open /Applications/Pilote.app
+          CODE=$?
+          PING="aucun port apres 60 s"
+          for i in $(seq 1 60); do
+            for P in 7438 7439 7440 7441; do
+              if curl -fsS http://127.0.0.1:$P/ping > /dev/null 2>&1; then PING="200 sur $P en $i s"; break 2; fi
+            done
+            sleep 1
+          done
+          CHEMIN=$(ps -axo command | grep "MacOS/Pilote" | grep -v grep | head -1 || true)
+          QUAR=$(xattr -p com.apple.quarantine /Applications/Pilote.app 2>/dev/null || echo "aucune")
+          echo "::notice title=Installation Terminal::code $CODE ; ping $PING ; quarantaine : $QUAR ; lancee depuis : $CHEMIN ; $(defaults read /Applications/Pilote.app/Contents/Info.plist CFBundleShortVersionString 2>/dev/null)"
+          sleep 3
+          screencapture -x capture-installation.png || true
+          pkill -f "Pilote.app/Contents/MacOS/Pilote" || true
+          sleep 3
+          # En regard : l'app du build, marquee comme telechargee par Safari,
+          # ouverte depuis Telechargements. Drapeaux de quarantaine : 0081
+          # (telechargee), puis 00c1 / 01c1 (deja approuvee, comme apres
+          # « Ouvrir quand meme »). Lancee en copie (App Translocation), Pilote
+          # resterait retenue par Gatekeeper : essai du rangement a l etape suivante.
+          rm -rf /Applications/Pilote.app
+          RES=""
+          for F in 0081 00c1 01c1; do
+            pkill -f CoreServicesUIAgent || true
+            rm -rf "$HOME/Downloads/Pilote.app"
+            ditto dist/Pilote.app "$HOME/Downloads/Pilote.app"
+            xattr -w com.apple.quarantine "$F;$(printf %x $(date +%s));Safari;" "$HOME/Downloads/Pilote.app"
+            # En arriere-plan : bloquee par Gatekeeper, « open » attend la
+            # reponse a sa fenetre (vu le 22/10/2026 : etape figee)
+            open "$HOME/Downloads/Pilote.app" > /dev/null 2>&1 &
+            sleep 15
+            NAV=$(ps -axo command | grep "MacOS/Pilote" | grep -v grep | head -1 || true)
+            RES="$RES [$F] ${NAV:-non lancee}"
+            if [ "$F" = "0081" ]; then screencapture -x capture-navigateur.png || true; fi
+            if echo "$NAV" | grep -q AppTranslocation; then
+              break   # copie en lecture seule, retenue par Gatekeeper (capture)
+            fi
+            pkill -f "Pilote.app/Contents/MacOS/Pilote" || true
+            sleep 2
+          done
+          echo "::notice title=Installation navigateur::$RES"
+          exit 0
+
+      - name: Rangement test
+        # Pilote se range lui-meme dans Applications (updater.mac_ranger). Sur
+        # cette machine, Gatekeeper retient l'app avant qu'elle s'ouvre (personne
+        # pour « Ouvrir quand meme ») : la copie en lecture seule est creee ici
+        # par la meme API que macOS, puis mac_ranger part de cette copie.
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          pkill -f "Pilote.app/Contents/MacOS/Pilote" || true
+          pkill -f CoreServicesUIAgent || true
+          rm -rf /Applications/Pilote.app "$HOME/Downloads/Pilote.app"
+          ditto dist/Pilote.app "$HOME/Downloads/Pilote.app"
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" "$HOME/Downloads/Pilote.app"
+          cat > ranger.py <<'EOF'
+          import ctypes, sys, objc
+          from pathlib import Path
+          from Foundation import NSURL
+          sys.path.insert(0, "src")
+          import updater
+          sec = ctypes.CDLL("/System/Library/Frameworks/Security.framework/Security")
+          f = sec.SecTranslocateCreateSecureDirectoryForURL
+          f.restype = ctypes.c_void_p
+          f.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+          src = NSURL.fileURLWithPath_(str(Path.home() / "Downloads" / "Pilote.app"))
+          ptr = f(objc.pyobjc_id(src), None, None)
+          copie = Path(str(objc.objc_object(c_void_p=ptr).path())) if ptr else None
+          print("[ranger] copie :", copie)
+          print("[ranger] origine retrouvee :", copie and updater._origine_mac(copie))
+          if copie:
+              updater._bundle_mac = lambda: copie
+              print("[ranger] mac_ranger :", updater.mac_ranger())
+          EOF
+          python ranger.py > ranger.log 2>&1
+          for i in $(seq 1 30); do
+            test -d /Applications/Pilote.app && ! test -e "$HOME/Downloads/Pilote.app" && break
+            sleep 1
+          done
+          sleep 10
+          APRES=$(ps -axo command | grep "MacOS/Pilote" | grep -v grep | head -1 || true)
+          echo "::notice title=Rangement::$(cat ranger.log | tr '\n' ' ' | head -c 1500) ; Applications : $(test -d /Applications/Pilote.app && echo oui || echo non) ; Telechargements : $(test -e "$HOME/Downloads/Pilote.app" && echo reste || echo vide) ; quarantaine : $(xattr -p com.apple.quarantine /Applications/Pilote.app 2>/dev/null || echo aucune) ; relancee : ${APRES:-non} ; $(tail -c 300 "$HOME/Library/Logs/Pilote/update_sh.log" 2>/dev/null | tr '\n' ' ')"
+          sleep 2
+          screencapture -x capture-ranger.png || true
+          pkill -f "Pilote.app/Contents/MacOS/Pilote" || true
+
+      - name: Capture (annotations)
+        # Les artefacts ne se lisent qu'avec un compte : une petite copie JPEG de
+        # la capture sort en annotations, en base64 decoupe en morceaux
+        if: always()
+        run: |
+          # La capture apres la mise a jour (app relancee) si elle existe, sinon la premiere
+          # (ou celle de l'app marquee « telechargee par Safari », qui montre Gatekeeper)
+          CAP=capture.png; test -f capture-maj.png && CAP=capture-maj.png
+          test -f capture-navigateur.png && CAP=capture-navigateur.png
+          test -f capture-ranger.png && CAP=capture-ranger.png
+          test -f "$CAP" || exit 0
+          sips -s format jpeg -s formatOptions 25 -Z 720 "$CAP" --out cap.jpg > /dev/null
+          { base64 -i cap.jpg | tr -d '\n' | fold -w 3800; echo; } > cap.b64
+          # 10 annotations au plus par etape : les morceaux 1 a 10 ici, la suite apres
+          N=$(wc -l < cap.b64 | tr -d ' ')
+          i=0
+          while read -r ligne; do
+            i=$((i+1))
+            if [ $i -le 10 ]; then echo "::notice title=Capture $i/$N::$ligne"; fi
+          done < cap.b64
+          exit 0
+
+      - name: Capture (suite)
+        if: always()
+        run: |
+          test -f cap.b64 || exit 0
+          N=$(wc -l < cap.b64 | tr -d ' ')
+          i=0
+          while read -r ligne; do
+            i=$((i+1))
+            if [ $i -gt 10 ] && [ $i -le 20 ]; then echo "::notice title=Capture $i/$N::$ligne"; fi
+          done < cap.b64
+          exit 0
+
+      - name: Zip app
+        if: always()
+        run: ditto -c -k --keepParent dist/Pilote.app Pilote-mac.zip || true
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: pilote-mac
+          path: |
+            Pilote-mac.zip
+            capture.png
+            pilote.log
+            build.log
+          if-no-files-found: ignore
+
+  # Captures des ecrans de tests/ecrans.txt (a mettre a jour a chaque
+  # fonctionnalite), sur les donnees d'exemple FICTIVES de
+  # tests/donnees_exemple.py : le premier job demarre sur un utilisateur
+  # vierge, qui ne montre que les Premiers pas. Un job a part, car GitHub
+  # garde 50 annotations au plus par job et le premier en emet une trentaine.
+  # Trois ecrans par job (lot) : chaque job a ses propres 50 annotations, les
+  # captures restent nettes et toute l'app peut passer en une fois. Un lot sans
+  # ecran s'arrete aussitot.
+  lots:
+    runs-on: ubuntu-latest
+    outputs:
+      lots: ${{ steps.n.outputs.lots }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Nombre de lots
+        id: n
+        # [1, 2, ...] : un lot par groupe de trois ecrans, 15 au plus
+        run: |
+          N=$(grep -v '^[[:space:]]*#' tests/ecrans.txt | sed '/^[[:space:]]*$/d' | wc -l)
+          L=$(( (N + 2) / 3 )); [ "$L" -gt 15 ] && L=15; [ "$L" -lt 1 ] && L=1
+          echo "lots=[$(seq -s, 1 $L)]" >> "$GITHUB_OUTPUT"
+
   ecrans-mac:
-    permissions:
-      contents: read
-      actions: read
+    needs: [build-mac, lots]
+    if: ${{ !cancelled() }}
     timeout-minutes: 20
-    runs-on: ${{ matrix.mac }}
+    runs-on: macos-15
     strategy:
       fail-fast: false
       matrix:
-        lot: [2]
-        mac: [macos-14, macos-15, macos-26]
+        lot: ${{ fromJSON(needs.lots.outputs.lots) }}
 
     steps:
       - name: Checkout
@@ -39,8 +434,6 @@ jobs:
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: pilote-mac
-          run-id: 51388598395
-          github-token: ${{ github.token }}
           path: art
 
       - name: Captures
@@ -136,7 +529,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: ecrans-mac-${{ matrix.lot }}-${{ matrix.mac }}
+          name: ecrans-mac-${{ matrix.lot }}
           path: |
             ecran-*.png
             ecrans.log

@@ -1,7 +1,4 @@
-# captures 3 : app de l'essai 6 (execution 51388598395)
-sim
+# build 1
 sim 500
-sim-cmp
-sim-cmp 500
-dash
-cto-dash
+dash 450
+cto-dash 400
