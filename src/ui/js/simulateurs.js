@@ -1,408 +1,373 @@
-/* Onglet Simulateurs (section Patrimoine). */
+/* Section Simulateurs : « Mon projet », simulations enregistrées, tuiles (docs/modules/simulateurs.md). */
 "use strict";
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   SIMULATEURS
-═══════════════════════════════════════════════════════════════════════════ */
-const _simChartRefs = {};
-
-function _eurFmt(n) {
-  if (!isFinite(n)) return "—";
-  return n.toLocaleString("fr-FR", {maximumFractionDigits: 0}) + " €";
+/* ═══ Réglages : S.uiPrefs.simulators (format 2, 4.4.94) ═══
+   { v: 2,
+     projet:   { comptes: ["pea", "c2", "autre"], autre, separes, versement, taux,
+                 lignes: { pea: {versement, taux} }, duree, objectif },
+     comparer: { actifs: [{ s, n, coul } | { c: "pea", coul }], capital, versement, periode },
+     enregistrees: [{ id, type: "projet" | "comparer", nom, etat }] }
+   Un compte n'est jamais recopié en euros : il est relu à sa valeur du jour. */
+function smProjetDefaut() {
+  return { comptes: null, autre: 0, separes: false, versement: 200, taux: 7, lignes: {}, duree: 20, objectif: 100000 };
+}
+function smComparerDefaut() {
+  return { actifs: [{ s: "CW8.PA", n: "Amundi MSCI World Swap UCITS ETF EUR Acc", coul: 0 },
+                    { s: "ESE.PA", n: "BNP Paribas Easy S&P 500 UCITS ETF EUR", coul: 1 },
+                    { s: "CAC.PA", n: "Amundi CAC 40 UCITS ETF Dist", coul: 2 }],
+           capital: 10000, versement: 0, periode: "5y" };
 }
 
-/* 1. Projection DCA — versements réguliers + intérêts composés mensuels */
-function runDcaSim() {
-  const start = parseFloat(document.getElementById("sim-dca-start").value) || 0;
-  const amt   = parseFloat(document.getElementById("sim-dca-amt").value) || 0;
-  const years = parseFloat(document.getElementById("sim-dca-years").value) || 0;
-  const rate  = (parseFloat(document.getElementById("sim-dca-rate").value) || 0) / 100;
-  // Taux mensuel équivalent : 7 % par an donnent bien 7 % sur douze mois
-  // (taux / 12 donnait 7,23 %, FIN-13)
-  const r = Math.pow(1 + rate, 1 / 12) - 1;
-  const n = Math.round(years * 12);
-  const labels = [], capital = [], invest = [];
-  let cap = start, inv = start;
-  // Point initial (t = 0)
-  labels.push("0");
-  capital.push(Math.round(cap));
-  invest.push(Math.round(inv));
-  for (let i = 1; i <= n; i++) {
-    cap = cap * (1 + r) + amt;
-    inv += amt;
-    if (i % 12 === 0 || i === n) {
-      labels.push((i / 12).toFixed(1) + " an");
-      capital.push(Math.round(cap));
-      invest.push(Math.round(inv));
-    }
-  }
-  const final = capital[capital.length - 1] || 0;
-  const totInv = invest[invest.length - 1] || 0;
-  const gain   = final - totInv;
-  document.getElementById("sim-dca-result").innerHTML = `
-    <div style="display:flex;gap:2rem;flex-wrap:wrap;align-items:baseline">
-      <div><div style="font-size:11px;color:var(--txt2)">Capital final</div>
-        <div style="font-size:22px;font-weight:800;font-family:var(--mono);color:var(--g)">${_eurFmt(final)}</div></div>
-      <div><div style="font-size:11px;color:var(--txt2)">Total investi</div>
-        <div style="font-size:18px;font-weight:700;font-family:var(--mono)">${_eurFmt(totInv)}</div></div>
-      <div><div style="font-size:11px;color:var(--txt2)">Gain (intérêts composés)</div>
-        <div style="font-size:18px;font-weight:700;font-family:var(--mono);color:var(--g)">+${_eurFmt(gain)}</div></div>
-    </div>`;
-  // Chart
-  if (_simChartRefs.dca) _simChartRefs.dca.destroy();
-  _simChartRefs.dca = new Chart(document.getElementById("sim-dca-chart"), {
-    type: "line",
-    data: { labels, datasets: [
-      { label: "Capital", data: capital, borderColor: "#16a34a", backgroundColor: "rgba(22,163,74,0.10)", fill: true, tension: 0.2, pointRadius: 0, borderWidth: 2 },
-      { label: "Versements cumulés", data: invest, borderColor: "#2563eb", backgroundColor: "transparent", borderDash: [5,4], fill: false, tension: 0, pointRadius: 0, borderWidth: 1.5 }
-    ]},
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { display: true, align: "end", labels: { font: {size: 10, family: "Onest"}, color: "#8b8072" }}},
-      scales: { y: { ticks: { callback: v => _eurFmt(v), color: "#8b8072", font:{size:10,family: "Onest"} }, grid: { color: "rgba(0,0,0,0.04)" }}, x: { ticks:{color: "#8b8072", font:{size:10}}, grid:{color:"rgba(0,0,0,0.04)"}}}
-    }
+/** Les réglages, créés ou convertis depuis l'ancien format (un champ = une clé). */
+function smPrefs() {
+  S.uiPrefs = S.uiPrefs || {};
+  const p = S.uiPrefs.simulators;
+  if (p && p.v === 2) return p;
+  const projet = smProjetDefaut(), comparer = smComparerDefaut(), a = p || {};
+  const num = (k, d) => (a[k] != null && a[k] !== "" && isFinite(+a[k])) ? +a[k] : d;
+  projet.versement = num("sim-dca-amt", projet.versement);
+  projet.taux      = num("sim-dca-rate", projet.taux);
+  projet.duree     = Math.min(60, Math.max(1, Math.round(num("sim-dca-years", projet.duree))));
+  projet.objectif  = num("sim-goal-amt", projet.objectif);
+  projet.autre     = Math.max(0, num("sim-dca-start", 0));
+  if (projet.autre > 0) projet.comptes = ["autre"];
+  comparer.capital = num("sim-cmp-start", comparer.capital);
+  const anciens = [1, 2, 3, 4, 5].map(i => String(a["sim-cmp-" + i] || "").trim()).filter(Boolean);
+  if (anciens.length) comparer.actifs = anciens.map((t, i) => {
+    const s = versYahoo(t.toUpperCase());
+    const connu = smComparerDefaut().actifs.find(x => x.s === s);
+    return { s, n: connu ? connu.n : s, coul: i };
   });
+  if (["1mo", "6mo", "ytd", "3y", "5y", "15y"].includes(a._cmpRange)) comparer.periode = a._cmpRange;
+  return (S.uiPrefs.simulators = { v: 2, projet, comparer, enregistrees: [] });
 }
 
-/* 2. Objectifs long terme */
-function runGoalSim() {
-  const start = parseFloat(document.getElementById("sim-goal-start").value) || 0;
-  const goal  = parseFloat(document.getElementById("sim-goal-amt").value) || 0;
-  const month = parseFloat(document.getElementById("sim-goal-month").value) || 0;
-  const rate  = (parseFloat(document.getElementById("sim-goal-rate").value) || 0) / 100;
-  // Taux mensuel équivalent : 7 % par an donnent bien 7 % sur douze mois
-  // (taux / 12 donnait 7,23 %, FIN-13)
-  const r = Math.pow(1 + rate, 1 / 12) - 1;
-  const out = document.getElementById("sim-goal-result");
-  if (goal <= 0) { out.innerHTML = '<span style="color:var(--txt2)">Indique l\'objectif.</span>'; return; }
-  if (start >= goal) {
-    out.innerHTML = `<div style="font-size:13px;color:var(--g);font-weight:600">🎉 Objectif déjà atteint !</div>`;
-    return;
+let _smMinuteur = null;
+function smSauver() {
+  clearTimeout(_smMinuteur);
+  _smMinuteur = setTimeout(_smEcrire, 500);
+}
+function _smEcrire() {
+  if (!_smMinuteur) return;
+  clearTimeout(_smMinuteur);
+  _smMinuteur = null;
+  return _enregistrerUiPrefs();
+}
+_vidangeurs.push(async () => { await _smEcrire(); });     // fermer juste après une saisie ne la perd pas
+
+/** Au démarrage, une fois : les Simulateurs sortent de Patrimoine. Qui avait
+    masqué l'onglet garde la section masquée (elle lui est proposée comme un
+    nouveau module) ; qui le voyait l'a déjà. */
+function smSectionAPart() {
+  if (!S.uiPrefs || S.uiPrefs.simuAPart) return;
+  S.uiPrefs.simuAPart = true;
+  if ((S.uiPrefs.hiddenSidebar || []).includes("sim")) _afficherModule("sec-simu", false);
+  else if (Array.isArray(S.uiPrefs.modulesConnus) && !S.uiPrefs.modulesConnus.includes("sec-simu"))
+    S.uiPrefs.modulesConnus.push("sec-simu");
+  _enregistrerUiPrefs();
+}
+
+/* ═══ Les comptes de Pilote ═══ */
+/** PEA, CTO et Crypto des modules affichés. valeur : null tant qu'un cours
+    manque. Mêmes chiffres que leurs vues d'ensemble (_peaPv, ctoResume). */
+function smComptes() {
+  const vis = _modulesVisibles(), l = [];
+  if (vis.has("sec-pea") && ((S.positions || []).length || (S.depots || []).length))
+    l.push({ id: "pea", nom: "PEA", valeur: window._peaPv ? window._peaPv.total : null });
+  const cto = c => { const r = ctoResume(c.id); if (r && r.n) l.push({ id: c.id, nom: c.crypto ? "Crypto" : ctoNomSection(c), valeur: r.valeur }); };
+  if (vis.has("sec-cto")) ctoComptesTitres().forEach(cto);
+  if (vis.has("sec-crypto") && cryptoCompte()) cto(cryptoCompte());
+  return l;
+}
+/** Les fichiers des comptes sont-ils lus ? (sinon la tuile attend) */
+function smComptesLus() {
+  const vis = _modulesVisibles();
+  return !!window._peaPv && (_ctoBootstrapped || !(vis.has("sec-cto") || vis.has("sec-crypto")));
+}
+
+/* ═══ Calcul de « Mon projet » ═══ */
+/** Capital au bout de 0, 1, 2… mois. Taux mensuel équivalent : 7 % par an
+    donnent bien 7 % sur douze mois (taux / 12 donnait 7,23 %, FIN-13). */
+function smProjeter(depart, versement, taux, mois) {
+  const r = Math.pow(1 + Math.max(-99, taux) / 100, 1 / 12) - 1;
+  const v = [depart];
+  for (let i = 1; i <= mois; i++) v.push(v[i - 1] * (1 + r) + versement);
+  return v;
+}
+const SM_PLAFOND = 1200;    // 100 ans
+
+/** Tout le résultat d'un projet : une part par compte (Séparés) ou une seule. */
+function smResultat(p) {
+  const dispo = smComptes().concat({ id: "autre", nom: "Autre montant", valeur: +p.autre || 0 });
+  let choix = dispo.filter(c => (p.comptes || []).includes(c.id));
+  if (!p.comptes) choix = dispo.slice(0, 1);             // jamais choisi : le premier compte
+  const attente = choix.filter(c => c.valeur == null);
+  const depart = choix.reduce((s, c) => s + (c.valeur || 0), 0);
+  const separes = !!p.separes && choix.length > 1;
+  const parts = separes
+    ? choix.map(c => { const l = smLigne(p, c.id); return { id: c.id, nom: c.nom, depart: c.valeur || 0, versement: l.versement, taux: l.taux }; })
+    : [{ id: "tout", nom: "Capital", depart, versement: +p.versement || 0, taux: +p.taux || 0 }];
+  const mois = Math.min(60, Math.max(1, Math.round(+p.duree || 1))) * 12;
+  const longues = parts.map(x => smProjeter(x.depart, x.versement, x.taux, SM_PLAFOND));
+  const somme = i => longues.reduce((s, v) => s + v[i], 0);
+  const total = Array.from({ length: mois + 1 }, (_, i) => somme(i));
+  const parMois = parts.reduce((s, x) => s + x.versement, 0);
+  const objectif = +p.objectif > 0 ? +p.objectif : null;
+  let atteint = null;
+  if (objectif) for (let i = 0; i <= SM_PLAFOND; i++) if (somme(i) >= objectif) { atteint = i; break; }
+  // Ce qu'il faudrait verser pour y être à la fin de la durée (un seul taux)
+  let ilFaut = null;
+  if (objectif && !separes && (atteint == null || atteint > mois)) {
+    const r = Math.pow(1 + Math.max(-99, parts[0].taux) / 100, 1 / 12) - 1, f = Math.pow(1 + r, mois);
+    ilFaut = Math.ceil(Math.abs(r) < 1e-9 ? (objectif - depart) / mois : (objectif - depart * f) * r / (f - 1));
   }
-  if (month <= 0 && rate <= 0) {
-    out.innerHTML = '<span style="color:var(--r)">Sans versements ni rendement, l\'objectif est inatteignable.</span>'; return;
-  }
-  let cap = start, n = 0;
-  while (cap < goal && n < 12 * 100) { cap = cap * (1 + r) + month; n++; }
-  if (cap < goal) { out.innerHTML = `<span style="color:var(--r)">Objectif inatteignable en moins de 100 ans à ce rythme.</span>`; return; }
-  const yearsF = (n / 12).toFixed(1);
-  const date = new Date(); date.setMonth(date.getMonth() + n);
-  const dateStr = date.toLocaleDateString("fr-FR", {month: "long", year: "numeric"});
-  out.innerHTML = `
-    <div style="font-size:13px;color:var(--txt2);margin-bottom:6px">À partir de ${_eurFmt(start)}, tu atteindras ${_eurFmt(goal)} dans</div>
-    <div style="font-size:24px;font-weight:800;font-family:var(--mono);color:var(--g);letter-spacing:-1px">${yearsF} années</div>
-    <div style="font-size:12px;color:var(--txt2);margin-top:4px">soit en ${dateStr}</div>`;
+  return { choix, attente, depart, separes, parts, mois, total, parMois, objectif, atteint, ilFaut,
+           series: longues.map(v => v.slice(0, mois + 1)), final: total[mois], verse: depart + parMois * mois };
+}
+/** Versement et rendement propres à un compte (Séparés) ; au départ, le
+    versement commun va au premier compte et rien aux autres. */
+function smLigne(p, id) {
+  const l = (p.lignes || {})[id] || {};
+  return { versement: l.versement != null ? +l.versement || 0 : (id === (p.comptes || [])[0] ? +p.versement || 0 : 0),
+           taux: l.taux != null ? +l.taux || 0 : +p.taux || 0 };
+}
+function smDate(mois) {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth() + mois, 1);
+}
+function smDuree(mois) {
+  const a = Math.floor(mois / 12), m = mois % 12;
+  return [a ? a + (a > 1 ? " ans" : " an") : "", m ? m + " mois" : ""].filter(Boolean).join(" et ") || "ce mois-ci";
+}
+const smEur = n => (isFinite(n) ? Math.round(n).toLocaleString("fr-FR") : "—") + " €";
+const smMoisAn = (d, court) => d.toLocaleDateString("fr-FR", { month: court ? "short" : "long", year: "numeric" });
+
+/* ═══ Onglet « Mon projet » ═══ */
+let _smChart = null;
+function _smActif() {
+  const el = document.getElementById("pane-sim");
+  return !!el && el.classList.contains("active");
+}
+function smOuvrir() {
+  smRemplir();
+  if (!smComptesLus()) setTimeout(() => { if (_smActif()) smDessiner(); }, 1500);
+}
+/** Les cours viennent de changer (renderMetrics) : les valeurs de départ suivent. */
+function smSuivreCours() {
+  if (_smActif() && !document.querySelector("#sim-lignes input:focus")) smDessiner();
 }
 
-/* Helpers : utiliser la valeur actuelle du portefeuille comme capital de depart */
-function _currentPortfolioValue() {
-  return (S.positions || []).reduce((sum, p) => {
-    const e = computePos(p);
-    return e.val != null ? sum + e.val : sum;
-  }, 0);
-}
-function dcaUseCurrentValue() {
-  document.getElementById("sim-dca-start").value = Math.round(_currentPortfolioValue());
-  runDcaSim();
-}
-function goalUseCurrentValue() {
-  document.getElementById("sim-goal-start").value = Math.round(_currentPortfolioValue());
-  runGoalSim();
-}
-
-/* ─── Comparateur d'actifs (graphique normalise au meme capital) ─── */
-const CMP_RANGES = [
-  {key: "1mo",  label: "1 mois",  days: 22,    yhRange: "1mo"},
-  {key: "6mo",  label: "6 mois",  days: 132,   yhRange: "6mo"},
-  {key: "ytd",  label: "YTD",     days: null,  yhRange: "ytd"},
-  {key: "3y",   label: "3 ans",   days: 756,   yhRange: "5y"},   // 5y daily couvre 3y
-  {key: "5y",   label: "5 ans",   days: 1260,  yhRange: "5y"},
-  {key: "15y",  label: "15 ans",  days: 3780,  yhRange: "max"},
-];
-const CMP_PALETTE = ["#7c3aed", "#ea580c", "#0d9488", "#dc2626", "#16a34a"];
-
-let _cmpRange  = "1mo";
-let _cmpHist   = {};   // {ticker: {dates, closes}}
-let _cmpChart  = null;
-
-function _renderCmpRangeButtons() {
-  const wrap = document.getElementById("sim-cmp-range");
-  if (!wrap) return;
-  wrap.innerHTML = CMP_RANGES.map(r => `
-    <button class="btn btn-sm ${r.key === _cmpRange ? "btn-primary" : ""}" type="button"
-      data-rg="${r.key}" onclick="setCmpRange('${r.key}')">${r.label}</button>
-  `).join("");
-}
-async function setCmpRange(k) {
-  _cmpRange = k;
-  _renderCmpRangeButtons();
-  // Sauvegarde la plage choisie
-  if (typeof _saveSimulators === "function") _saveSimulators();
-  // Si on change de granularite Yahoo, on doit refetch
-  const cfg = CMP_RANGES.find(r => r.key === k);
-  if (cfg && cfg.yhRange !== _cmpHistRange) {
-    const tickers = Object.keys(_cmpHist);
-    if (tickers.length > 0) {
-      const status = document.getElementById("sim-cmp-status");
-      if (status) status.textContent = "Rechargement avec granularité daily…";
-      await _fetchCmpHist(tickers, cfg.yhRange, status);
-    }
-  }
-  _drawCmpChart();
-}
-
-async function runEtfCompare() {
-  const tickers = ["sim-cmp-1","sim-cmp-2","sim-cmp-3","sim-cmp-4","sim-cmp-5"]
-    .map(id => (document.getElementById(id).value || "").trim())
-    .filter(Boolean);
-  if (tickers.length === 0) return;
-  const status = document.getElementById("sim-cmp-status");
-  status.textContent = "Chargement de l'historique…";
-  // On force du DAILY sur la plage choisie (max evite les donnees mensuelles
-  // de Yahoo pour les longues periodes — sauf 15y ou on prend tout).
-  const cfg = CMP_RANGES.find(r => r.key === _cmpRange) || CMP_RANGES[0];
-  await _fetchCmpHist(tickers, cfg.yhRange, status);
-  status.textContent = "Historique chargé. Choisis une plage.";
-  _renderCmpRangeButtons();
-  _drawCmpChart();
-}
-
-async function _fetchCmpHist(tickers, yhRange, status) {
-  try {
-    // « max » est désormais journalier : 16 ans suffisent pour « 15 ans »,
-    // sans charger 50 ans de S&P 500 jour par jour
-    const since = yhRange === "max" ? "&since=" + isoDateMinus(todayISO(), "years", 16) : "";
-    const url = `http://127.0.0.1:${_PEA_PORT}/history?tickers=` + encodeURIComponent(tickers.join(",")) + "&range=" + encodeURIComponent(yhRange) + since + "&t=" + Date.now();
-    const r = await fetch(url, {cache: "no-store"});
-    const d = await r.json();
-    if (!d.ok) { if(status) status.innerHTML = '<span style="color:var(--r)">Historique indisponible</span>'; return; }
-    _cmpHist = d.history || {};
-    _cmpHistRange = yhRange;
-  } catch(e) {
-    if(status) status.innerHTML = '<span style="color:var(--r)">Erreur : ' + e.message + '</span>';
-  }
-}
-
-let _cmpHistRange = null;
-
-function _drawCmpChart() {
-  const tickers = Object.keys(_cmpHist).filter(t => _cmpHist[t] && _cmpHist[t].closes && _cmpHist[t].closes.length > 1);
-  if (tickers.length === 0) return;
-  const startCap = parseFloat(document.getElementById("sim-cmp-start").value) || 10000;
-
-  const rangeCfg = CMP_RANGES.find(r => r.key === _cmpRange) || CMP_RANGES[0];
-  const today = new Date();
-  let cutoff;
-  if (_cmpRange === "ytd") {
-    cutoff = new Date(today.getFullYear(), 0, 1);
-  } else {
-    cutoff = new Date(); cutoff.setDate(cutoff.getDate() - (rangeCfg.days * 1.45));
-  }
-  const cutISO = todayISO(cutoff);
-
-  // Filtre par ticker
-  const series = {};
-  tickers.forEach(t => {
-    const h = _cmpHist[t];
-    const filtered = [];
-    for (let i = 0; i < h.dates.length; i++) {
-      if (h.dates[i] >= cutISO && h.closes[i] != null) {
-        filtered.push({date: h.dates[i], close: h.closes[i]});
-      }
-    }
-    series[t] = filtered;
-  });
-
-  // *** ALIGNEMENT : tous les actifs partent du meme JOUR ***
-  // On prend la PLUS TARDIVE des "premieres dates" comme date de depart commune.
-  // Exemple : si WPEA n'existe que depuis 2018, et CAC depuis 2000, sur "15 ans"
-  // tout le monde demarre a la 1ere date >= 2018 où WPEA a un cours.
-  const validTickers = tickers.filter(t => series[t].length >= 2);
-  if (validTickers.length === 0) {
-    document.getElementById("sim-cmp-status").innerHTML = '<span style="color:var(--a)">Pas assez d\'historique pour cette plage.</span>';
-    return;
-  }
-  const commonStart = validTickers
-    .map(t => series[t][0].date)
-    .sort()
-    .pop();  // la date max = la plus tardive
-
-  // Re-filtre toutes les series pour qu'elles commencent a commonStart
-  const alignedSeries = {};
-  validTickers.forEach(t => {
-    alignedSeries[t] = series[t].filter(p => p.date >= commonStart);
-  });
-
-  // Union des dates restantes
-  let unionDates = new Set();
-  validTickers.forEach(t => alignedSeries[t].forEach(p => unionDates.add(p.date)));
-  const sortedDates = [...unionDates].sort();
-  if (sortedDates.length < 2) {
-    document.getElementById("sim-cmp-status").innerHTML = '<span style="color:var(--a)">Pas assez d\'historique apres alignement.</span>';
-    return;
-  }
-
-  // Construit les courbes : tout le monde demarre a startCap a sortedDates[0]
-  const datasets = [];
-  const stats = [];
-  validTickers.forEach((t, i) => {
-    const arr = alignedSeries[t];
-    const refClose = arr[0].close;
-    if (!refClose) return;
-    const data = sortedDates.map(d => {
-      let bestIdx = -1;
-      for (let k = 0; k < arr.length; k++) {
-        if (arr[k].date <= d) bestIdx = k;
-        else break;
-      }
-      if (bestIdx < 0) return null;
-      return Math.round(startCap * (arr[bestIdx].close / refClose) * 100) / 100;
-    });
-    const finalVal = data[data.length - 1];
-    const perfPct  = ((finalVal - startCap) / startCap) * 100;
-    stats.push({ticker: t, finalVal, perfPct, color: CMP_PALETTE[i % CMP_PALETTE.length]});
-    datasets.push({
-      label:           t,
-      data,
-      borderColor:     CMP_PALETTE[i % CMP_PALETTE.length],
-      backgroundColor: "transparent",
-      fill:            false,
-      tension:         0.15,
-      pointRadius:     0,
-      pointHoverRadius: 4,
-      borderWidth:     2,
-      spanGaps:        true,
-    });
-  });
-
-  // Format des labels axe X
-  const fmtLabel = iso => {
-    const [y, m, d] = iso.split("-").map(Number);
-    const dt = new Date(y, m-1, d);
-    if (rangeCfg.days != null && rangeCfg.days < 200)
-      return dt.toLocaleDateString("fr-FR", {day:"2-digit", month:"short"});
-    return dt.toLocaleDateString("fr-FR", {month:"short", year:"2-digit"});
-  };
-  const labels = sortedDates.map(fmtLabel);
-
-  // Detruit l'ancien chart
-  if (_cmpChart) { _cmpChart.destroy(); _cmpChart = null; }
-  _cmpChart = new Chart(document.getElementById("sim-cmp-chart"), {
-    type: "line",
-    data: { labels, datasets },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      interaction: {mode: "index", intersect: false},
-      plugins: {
-        legend: { display: true, align: "end", labels: {color: "#8b8072", font: {size: 10, family: "Onest"}, boxWidth: 14, boxHeight: 3, padding: 12}},
-        tooltip: { callbacks: { label: c => " " + c.dataset.label + " : " + (c.raw||0).toLocaleString("fr-FR",{maximumFractionDigits:0}) + " €" }}
-      },
-      scales: {
-        x: { ticks: {color: "#8b8072", maxTicksLimit:10, font:{size:10, family: "Onest"}}, grid:{color:"rgba(0,0,0,0.04)"}},
-        y: { ticks: {color: "#8b8072", callback: v => v.toLocaleString("fr-FR",{maximumFractionDigits:0}) + " €", font:{size:10, family: "Onest"}}, grid:{color:"rgba(0,0,0,0.04)"}}
-      }
-    }
-  });
-
-  // Tableau perf en bas
-  const summary = document.getElementById("sim-cmp-summary");
-  stats.sort((a,b) => b.perfPct - a.perfPct);
-  summary.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(160px,1fr));gap:8px">
-    ${stats.map(s => `
-      <div style="background:var(--bg3);border-left:3px solid ${s.color};border-radius:var(--rad);padding:8px 12px">
-        <div style="font-weight:700;font-size:12px">${escHtml(s.ticker)}</div>
-        <div style="font-family:var(--mono);font-size:14px;font-weight:700;color:${s.perfPct>=0?'var(--g)':'var(--r)'}">${s.perfPct>=0?"+":""}${s.perfPct.toFixed(2)} %</div>
-        <div style="font-size:10px;color:var(--txt2);font-family:var(--mono)">${s.finalVal.toLocaleString("fr-FR",{maximumFractionDigits:0})} €</div>
-      </div>`).join("")}
-  </div>`;
-
-  // Note si l'alignement a force une date de demarrage plus tardive
-  const askedStart = sortedDates[0];
-  let alignNote = "";
-  if (askedStart > cutISO.slice(0,10)) {
-    alignNote = ` · démarrage commun aligné au ${askedStart} (un actif n'existait pas avant)`;
-  }
-  document.getElementById("sim-cmp-status").textContent =
-    `${validTickers.length} actifs sur ${sortedDates.length} jours · capital départ ${startCap.toLocaleString("fr-FR",{maximumFractionDigits:0})} €${alignNote}`;
-}
-
-/* ── Sauvegarde / restauration des parametres simulateurs ──────────────── */
-const SIM_FIELDS = [
-  "sim-dca-start","sim-dca-amt","sim-dca-years","sim-dca-rate",
-  "sim-goal-start","sim-goal-amt","sim-goal-month","sim-goal-rate",
-  "sim-cmp-1","sim-cmp-2","sim-cmp-3","sim-cmp-4","sim-cmp-5","sim-cmp-start",
-];
-
-let _simSaveTimer = null;
-function _saveSimulators() {
-  if (_simSaveTimer) clearTimeout(_simSaveTimer);
-  _simSaveTimer = setTimeout(() => {
-    S.uiPrefs = S.uiPrefs || {};
-    const sim = {};
-    SIM_FIELDS.forEach(id => {
+/** Remplit les champs, puis dessine. */
+function smRemplir() {
+  const p = smPrefs().projet;
+  [["sim-autre", "autre"], ["sim-versement", "versement"], ["sim-taux", "taux"], ["sim-duree", "duree"], ["sim-objectif", "objectif"]]
+    .forEach(([id, k]) => {
       const el = document.getElementById(id);
-      if (el && el.value !== "") sim[id] = el.value;
+      el.value = p[k] || (k === "objectif" ? "" : p[k]);
+      el.oninput = () => { p[k] = el.value === "" ? 0 : +el.value || 0; smCalculer(); smSauver(); };
     });
-    sim._cmpRange = _cmpRange;
-    S.uiPrefs.simulators = sim;
-    persist();
-    if (window.pywebview && window.pywebview.api && window.pywebview.api.save_ui_prefs) {
-      window.pywebview.api.save_ui_prefs(S.uiPrefs).catch(()=>{});
-    }
-  }, 600);
-}
-
-function _restoreSimulators() {
-  const sim = (S.uiPrefs && S.uiPrefs.simulators) || {};
-  SIM_FIELDS.forEach(id => {
-    const el = document.getElementById(id);
-    if (el && sim[id] != null) el.value = sim[id];
+  document.querySelectorAll("#sim-mode button").forEach(b => {
+    b.onclick = () => { p.separes = b.dataset.mode === "1"; smDessiner(); smSauver(); };
   });
-  if (sim._cmpRange && CMP_RANGES.some(r => r.key === sim._cmpRange)) {
-    _cmpRange = sim._cmpRange;
-  }
+  smDessiner();
 }
 
-/* Reset : remet aux valeurs par defaut */
-async function resetSimulators() {
-  if (!(await confirmer("Réinitialiser tous les simulateurs ?", { ok: "Réinitialiser" }))) return;
-  const defaults = {
-    "sim-dca-start": "0",     "sim-dca-amt": "200", "sim-dca-years": "20", "sim-dca-rate": "7",
-    "sim-goal-start": "0",    "sim-goal-amt": "100000", "sim-goal-month": "200", "sim-goal-rate": "7",
-    "sim-cmp-1": "EPA:CW8",   "sim-cmp-2": "EPA:CAC", "sim-cmp-3": "EPA:ESE",
-    "sim-cmp-4": "",          "sim-cmp-5": "",
-    "sim-cmp-start": "10000",
-  };
-  Object.entries(defaults).forEach(([id, v]) => {
-    const el = document.getElementById(id);
-    if (el) el.value = v;
-  });
-  _cmpRange = "1mo";
-  _cmpHist = {}; _cmpHistRange = null;
-  if (_cmpChart) { _cmpChart.destroy(); _cmpChart = null; }
-  document.getElementById("sim-cmp-summary").innerHTML = "";
-  document.getElementById("sim-cmp-status").textContent = "";
-  _renderCmpRangeButtons();
-  runDcaSim(); runGoalSim();
-  // Sauve les valeurs reset
-  if (S.uiPrefs) { delete S.uiPrefs.simulators; }
-  _saveSimulators();
-  showToastModern("Simulateurs réinitialisés", "ok");
-}
-
-/* Wire up : recalcule + sauvegarde a chaque saisie */
-function _initSimulateurs() {
-  _restoreSimulators();
-  SIM_FIELDS.forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.oninput = () => {
-      if (id.startsWith("sim-dca-"))  runDcaSim();
-      if (id.startsWith("sim-goal-")) runGoalSim();
-      if (id === "sim-cmp-start" && (_cmpChart || Object.keys(_cmpHist).length > 0)) _drawCmpChart();
-      _saveSimulators();
+/** Puces des comptes, lignes de « Séparés », puis le calcul. */
+function smDessiner() {
+  const p = smPrefs().projet, r = smResultat(p);
+  const ids = r.choix.map(c => c.id);
+  const puce = c => `<button type="button" class="sim-puce" data-id="${escHtml(c.id)}" aria-pressed="${ids.includes(c.id)}">
+      <i class="ph ph-${ids.includes(c.id) ? "check" : "plus"}"></i>${escHtml(c.nom)}${c.id === "autre" ? "" :
+        ` <b>${c.valeur == null ? "cours en attente" : smEur(c.valeur)}</b>`}</button>`;
+  const box = document.getElementById("sim-comptes");
+  box.innerHTML = smComptes().concat({ id: "autre", nom: "Autre montant" }).map(puce).join("");
+  box.querySelectorAll("button").forEach(b => {
+    b.onclick = () => {
+      const id = b.dataset.id, suite = ids.includes(id) ? ids.filter(x => x !== id) : ids.concat(id);
+      p.comptes = suite;
+      smDessiner(); smSauver();
+      const moi = [...box.querySelectorAll("button")].find(x => x.dataset.id === id);
+      if (moi) moi.focus();
     };
   });
-  _renderCmpRangeButtons();
-  setTimeout(() => { runDcaSim(); runGoalSim(); }, 50);
+  document.getElementById("sim-mode").hidden = ids.length < 2;
+  document.querySelectorAll("#sim-mode button").forEach(b =>
+    b.setAttribute("aria-pressed", String((b.dataset.mode === "1") === r.separes)));
+  document.getElementById("sim-fg-autre").hidden = !ids.includes("autre");
+  document.getElementById("sim-fg-versement").hidden = r.separes;
+  document.getElementById("sim-fg-taux").hidden = r.separes;
+
+  const lignes = document.getElementById("sim-lignes");
+  lignes.innerHTML = !r.separes ? "" : `<table class="sim-table sim-table-saisie"><thead><tr>
+      <th>Compte</th><th>Aujourd'hui</th><th>Versement par mois (€)</th><th>Rendement par an (%)</th><th>À la fin</th></tr></thead><tbody>
+      ${r.parts.map((x, i) => `<tr data-id="${escHtml(x.id)}"><td><i class="sim-pt" style="background:${CMP_COULEURS[i % 6]}"></i>${escHtml(x.nom)}</td>
+        <td>${smEur(x.depart)}</td>
+        <td><input type="number" step="10" data-k="versement" value="${x.versement}" aria-label="Versement par mois, ${escHtml(x.nom)}"></td>
+        <td><input type="number" step="0.5" data-k="taux" value="${x.taux}" aria-label="Rendement par an, ${escHtml(x.nom)}"></td>
+        <td data-fin></td></tr>`).join("")}</tbody></table>`;
+  lignes.querySelectorAll("input").forEach(inp => {
+    inp.oninput = () => {
+      const id = inp.closest("tr").dataset.id;
+      p.lignes = p.lignes || {};
+      p.lignes[id] = Object.assign(smLigne(p, id), { [inp.dataset.k]: +inp.value || 0 });
+      smCalculer(); smSauver();
+    };
+  });
+  smCalculer();
+  smBarre("projet");
+}
+
+function smCalculer() {
+  const r = smResultat(smPrefs().projet);
+  document.querySelectorAll("#sim-lignes tbody tr").forEach((tr, i) => {
+    tr.querySelector("[data-fin]").textContent = smEur(r.series[i][r.mois]);
+  });
+  const ans = r.mois / 12, gain = r.final - r.verse;
+  const kpi = (l, v, s, c = "") => `<div class="mkpi ${c}"><div class="mkpi-lbl">${l}</div><div class="mkpi-val">${v}</div><div class="mkpi-sub">${s}</div></div>`;
+  let obj;
+  if (!r.objectif) obj = kpi("Objectif", "—", "fixe un montant à atteindre");
+  else if (r.atteint === 0) obj = kpi("Objectif de " + smEur(r.objectif), "Atteint", "tu y es déjà", "pos");
+  else if (r.atteint == null) obj = kpi("Objectif de " + smEur(r.objectif), "Hors d'atteinte", "même en 100 ans à ce rythme");
+  else obj = kpi("Objectif de " + smEur(r.objectif), smMoisAn(smDate(r.atteint), true),
+                 "dans " + smDuree(r.atteint) + (r.atteint > r.mois ? ", après la durée choisie" : ""));
+  document.getElementById("sim-kpis").innerHTML =
+    kpi("Dans " + ans + (ans > 1 ? " ans" : " an"), smEur(r.final), "en " + smMoisAn(smDate(r.mois)), "accent")
+    + kpi("Versé en tout", smEur(r.verse), "dont " + smEur(r.depart) + " au départ")
+    + kpi("Gain", (gain > 0 ? "+" : "") + smEur(gain), "intérêts composés", gain > 0 ? "pos" : gain < 0 ? "neg" : "")
+    + obj;
+  const notes = [];
+  if (r.attente.length) notes.push(`Cours en attente pour ${r.attente.map(c => c.nom).join(" et ")} : compté à 0 € pour l'instant.`);
+  if (!r.choix.length) notes.push("Aucun compte choisi : tu pars de 0 €.");
+  if (r.ilFaut > 0) notes.push(`Pour atteindre ${smEur(r.objectif)} en ${ans} ${ans > 1 ? "ans" : "an"}, il faudrait verser ${smEur(r.ilFaut)} par mois.`);
+  notes.push("Estimation à rendement constant, sans inflation, frais ni impôts : les marchés montent et baissent.");
+  document.getElementById("sim-note").textContent = notes.join(" ");
+  _smTracer(r);
+}
+
+function _smTracer(r) {
+  const col = carnetChartColors(), ds = [];
+  const verses = r.total.map((_, i) => r.depart + r.parMois * i);
+  const ligne = o => Object.assign({ backgroundColor: "transparent", fill: false, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2, tension: 0 }, o);
+  ds.push(ligne({ label: r.separes ? "Total" : "Capital", data: r.total, borderColor: col.accent, backgroundColor: carnetAreaFill(col.accent), fill: "start" }));
+  if (r.separes) r.parts.forEach((x, i) => ds.push(ligne({ label: x.nom, data: r.series[i], borderColor: CMP_COULEURS[i % 6] })));
+  ds.push(ligne({ label: "Versé", data: verses, borderColor: col.txt2, borderDash: [4, 4], borderWidth: 1.3 }));
+  if (r.objectif) ds.push(ligne({ label: "Objectif", data: r.total.map(() => r.objectif), borderColor: col.txt, borderDash: [8, 5], borderWidth: 1.3,
+    pointRadius: c => c.dataIndex === r.atteint ? 5 : 0, pointBackgroundColor: col.txt, pointHoverRadius: 0 }));
+  const annees = r.mois > 36;
+  if (_smChart) _smChart.destroy();
+  _smChart = new Chart(document.getElementById("sim-chart"), {
+    type: "line",
+    data: { labels: r.total.map((_, i) => i), datasets: ds },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: true, align: "end", labels: { font: { size: 11 }, padding: 16 } },
+        tooltip: { callbacks: {
+          title: it => it.length ? smMoisAn(smDate(it[0].dataIndex)) : "",
+          label: c => ` ${c.dataset.label} : ${smEur(c.raw)}`,
+        } },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 11, font: { size: 10.5 },
+             callback: (v, i) => annees ? String(smDate(i).getFullYear()) : smMoisAn(smDate(i), true) },
+             afterBuildTicks: a => { if (annees) a.ticks = a.ticks.filter(t => t.value % 12 === 0); } },
+        y: { beginAtZero: true, ticks: { maxTicksLimit: 6, font: { size: 10.5 }, callback: v => smEur(v) } },
+      },
+    },
+  });
+}
+
+/** Thème ou accent changé : un canvas garde ses anciennes couleurs. */
+function smRedessiner() {
+  if (_smChart && _smActif()) smCalculer();
+  if (typeof cmpRedessiner === "function") cmpRedessiner();
+}
+
+/* ═══ Simulations enregistrées (les deux onglets) ═══ */
+let _smOuverte = { projet: null, comparer: null };     // id de la simulation reprise
+function _smRendre(type) { if (type === "projet") smRemplir(); else cmpRemplir(); }
+
+function smBarre(type) {
+  const box = document.getElementById("sim-enr-" + type), p = smPrefs();
+  const l = p.enregistrees.filter(x => x.type === type);
+  box.innerHTML = `<div class="sim-puces">${l.map(x => `<span class="sim-puce sim-puce-enr${_smOuverte[type] === x.id ? " on" : ""}">
+        <button type="button" data-ouvrir="${escHtml(x.id)}" title="Reprendre cette simulation"><i class="ph ph-bookmark-simple"></i>${escHtml(x.nom)}</button>
+        <button type="button" data-suppr="${escHtml(x.id)}" aria-label="Supprimer ${escHtml(x.nom)}"><i class="ph ph-x"></i></button></span>`).join("")}</div>
+    <div class="sim-barre-act">
+      <button type="button" class="btn btn-ghost btn-sm" data-zero><i class="ph ph-arrow-counter-clockwise"></i> Remettre à zéro</button>
+      <button type="button" class="btn btn-sm" data-enr><i class="ph ph-floppy-disk"></i> Enregistrer</button></div>`;
+  box.querySelector("[data-enr]").onclick = () => smEnregistrer(type);
+  box.querySelector("[data-zero]").onclick = () => smRemettreAZero(type);
+  box.querySelectorAll("[data-ouvrir]").forEach(b => { b.onclick = () => smReprendre(type, b.dataset.ouvrir); });
+  box.querySelectorAll("[data-suppr]").forEach(b => { b.onclick = () => smSupprimer(type, b.dataset.suppr); });
+}
+const _smCopie = o => JSON.parse(JSON.stringify(o));
+
+async function smEnregistrer(type) {
+  const p = smPrefs(), ouverte = p.enregistrees.find(x => x.id === _smOuverte[type]);
+  const rep = await demander("Enregistrer cette simulation", ouverte ? ouverte.nom : "",
+    { ok: "Enregistrer", texte: "Donne-lui un nom. Un nom déjà pris remplace l'ancienne simulation.", attrs: 'maxlength="40"' });
+  const nom = String(rep || "").trim();
+  if (!nom) return;
+  const deja = p.enregistrees.find(x => x.type === type && x.nom.toLowerCase() === nom.toLowerCase());
+  const etat = _smCopie(p[type]);
+  // Le compte pris par défaut est noté : il ne changera pas avec un nouveau compte
+  if (type === "projet" && !etat.comptes) etat.comptes = smResultat(etat).choix.map(c => c.id);
+  if (deja) { deja.nom = nom; deja.etat = etat; _smOuverte[type] = deja.id; }
+  else {
+    const id = "s" + Date.now().toString(36);
+    p.enregistrees.push({ id, type, nom, etat });
+    _smOuverte[type] = id;
+  }
+  _enregistrerUiPrefs();
+  smBarre(type);
+  showToastModern(`« ${nom} » enregistrée`, "ok");
+}
+function smReprendre(type, id) {
+  const p = smPrefs(), x = p.enregistrees.find(e => e.id === id);
+  if (!x) return;
+  p[type] = Object.assign(type === "projet" ? smProjetDefaut() : smComparerDefaut(), _smCopie(x.etat));
+  _smOuverte[type] = id;
+  _enregistrerUiPrefs();
+  _smRendre(type);
+}
+async function smSupprimer(type, id) {
+  const p = smPrefs(), x = p.enregistrees.find(e => e.id === id);
+  if (!x || !(await confirmer(`Supprimer « ${x.nom} » ?`, { ok: "Supprimer" }))) return;
+  p.enregistrees = p.enregistrees.filter(e => e.id !== id);
+  if (_smOuverte[type] === id) _smOuverte[type] = null;
+  _enregistrerUiPrefs();
+  smBarre(type);
+}
+async function smRemettreAZero(type) {
+  if (!(await confirmer("Remettre cette page à zéro ?", { texte: "Tes simulations enregistrées restent.", ok: "Remettre à zéro" }))) return;
+  smPrefs()[type] = type === "projet" ? smProjetDefaut() : smComparerDefaut();
+  _smOuverte[type] = null;
+  _enregistrerUiPrefs();
+  _smRendre(type);
+}
+
+/* ═══ Tuiles de l'accueil ═══ */
+function _smTuile() {
+  const r = smResultat(smPrefs().projet);
+  // Un cours manque, ou rien à projeter : pas de chiffre faux
+  return r.attente.length || !(r.depart > 0 || r.parMois > 0) ? null : r;
+}
+function smTuileProjet() {
+  const r = _smTuile();
+  if (!r) return null;
+  const ans = r.mois / 12, pas = Math.max(1, Math.floor(r.mois / 60));
+  return { lbl: "Mon projet dans " + ans + (ans > 1 ? " ans" : " an"), val: smEur(r.final),
+           sub: smEur(r.parMois) + " par mois" + (r.separes ? "" : " à " + String(r.parts[0].taux).replace(".", ",") + " % par an"),
+           go: "Voir mon projet", viz: dashSpark(r.total.filter((_, i) => i % pas === 0 || i === r.mois)) };
+}
+function smTuileObjectif() {
+  const r = _smTuile();
+  if (!r || !r.objectif) return null;
+  const val = r.atteint === 0 ? "Atteint" : r.atteint == null ? "Hors d'atteinte" : smMoisAn(smDate(r.atteint), true);
+  const pc = r.depart / r.objectif * 100;
+  return { lbl: "Objectif : " + smEur(r.objectif), val, cls: r.atteint === 0 ? "c-g" : "",
+           sub: r.atteint == null ? "même en 100 ans à ce rythme" : r.atteint === 0 ? "tu y es déjà" : "dans " + smDuree(r.atteint),
+           go: "Voir mon projet", viz: dashProgress(pc, "aujourd'hui : " + smEur(r.depart), Math.floor(Math.min(100, pc)) + " %") };
 }

@@ -11,14 +11,19 @@
 # Trois captures par job (lot), 45 au plus : chaque lot a ses 50 annotations.
 # Tour complet de l'app : tests/ecrans-tour.txt.
 #
-# Interface decoupee (22/12/2026, docs/interface.md) : aucun ecran ne doit
-# changer, mais tous viennent de nouveaux fichiers. Un ecran par section.
+# 4.4.94 : section Simulateurs (deux onglets), comparaisons des courbes, tuiles ;
+# l'interface decoupee (docs/interface.md) part dans la meme version : un ecran
+# par section.
 home
+sim
+sim 500
+sim-cmp
+sim-cmp 500
+dash
+cto-dash
 pos
 sector
 strat
-sim
-cto-pos
 fin-month
 pr-overview
 sp-agenda

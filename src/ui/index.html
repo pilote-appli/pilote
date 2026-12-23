@@ -86,18 +86,9 @@
       <!-- Comparaison vs benchmarks (off par defaut) -->
       <div id="perf-bench-toggles" style="display:flex;gap:10px;align-items:center;font-size:11px">
         <span style="color:var(--txt2);font-size:12px">Comparer à&nbsp;:</span>
-        <label style="display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none">
-          <input type="checkbox" data-bench="cac40">
-          <span style="color:color-mix(in srgb, #7c3aed 60%, var(--txt));font-weight:600" title="Indice de prix : les dividendes n'y sont pas réinvestis">CAC 40 (hors div.)</span>
-        </label>
-        <label style="display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none">
-          <input type="checkbox" data-bench="sp500">
-          <span style="color:color-mix(in srgb, #ea580c 60%, var(--txt));font-weight:600" title="ETF BNP Paribas Easy S&P 500 en euros (ESE), dividendes réinvestis">S&P 500 (€)</span>
-        </label>
-        <label style="display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none">
-          <input type="checkbox" data-bench="world">
-          <span style="color:color-mix(in srgb, #0d9488 60%, var(--txt));font-weight:600">ETF World</span>
-        </label>
+        <!-- Cases et titres ajoutés : _benchDessinerCases (pea-courbe.js) -->
+        <span id="perf-bench-cases" class="bench-cases"></span>
+        <button type="button" class="btn btn-sm btn-ghost" id="perf-bench-plus" aria-expanded="false" onclick="benchOuvrirChamp()"><i class="ph ph-plus"></i> Autre titre</button>
       </div>
       <div id="perf-range-btns" class="rng">
         <button class="btn btn-sm" id="prb-1w"  onclick="setPerfRange('1W')">1S</button>
@@ -106,8 +97,9 @@
         <button class="btn btn-sm" id="prb-ytd" onclick="setPerfRange('YTD')">YTD</button>
         <button class="btn btn-sm btn-primary" id="prb-max" onclick="setPerfRange('MAX')">Max</button>
       </div>
-      <button class="btn btn-sm btn-ghost" onclick="resetPerf()" title="Réinitialiser les benchmarks + la plage" style="margin-left:6px"><i class="ph ph-arrow-counter-clockwise"></i> Effacer</button>
+      <button class="btn btn-sm btn-ghost" onclick="resetPerf()" title="Enlever les comparaisons et revenir à la plage Max" style="margin-left:6px"><i class="ph ph-arrow-counter-clockwise"></i> Effacer</button>
     </div>
+    <div id="perf-bench-champ" class="bench-champ" hidden></div>
   </div>
   <!-- Résumé P&L période -->
   <div id="twr-summary" style="display:none;padding:.75rem 1.25rem .25rem;display:flex;gap:1.5rem;flex-wrap:wrap;align-items:baseline">
@@ -523,77 +515,55 @@
   </div>
 </div>
 
-<!-- ═══════════════════ SIMULATEURS ═══════════════════ -->
+<!-- ═══════════════════ SIMULATEURS (docs/modules/simulateurs.md) ═══════════════════ -->
 <div class="pane" id="pane-sim">
-  <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
-    <button type="button" class="btn btn-ghost btn-sm" onclick="resetSimulators()" style="font-size:11px"><i class="ph ph-arrow-counter-clockwise"></i> Effacer mes simulations</button>
+  <div class="sim-barre" id="sim-enr-projet"></div>
+  <div class="card" id="card-sim-projet">
+    <div class="card-h">
+      <span class="card-t">Mon projet</span>
+      <div class="rng" id="sim-mode" role="group" aria-label="Calcul des comptes" hidden>
+        <button type="button" data-mode="0">Ensemble</button>
+        <button type="button" data-mode="1">Séparés</button>
+      </div>
+    </div>
+    <div class="card-b">
+      <div class="sim-lbl" id="sim-comptes-lbl">Je pars de la valeur d'aujourd'hui de</div>
+      <div class="sim-puces" id="sim-comptes" role="group" aria-labelledby="sim-comptes-lbl"></div>
+      <div id="sim-lignes"></div>
+      <div class="sim-champs">
+        <div class="fg" id="sim-fg-autre"><label for="sim-autre">Autre montant de départ (€)</label><input id="sim-autre" type="number" min="0" step="100"></div>
+        <div class="fg" id="sim-fg-versement"><label for="sim-versement">Versement par mois (€)</label><input id="sim-versement" type="number" step="10"></div>
+        <div class="fg" id="sim-fg-taux"><label for="sim-taux">Rendement par an (%)</label><input id="sim-taux" type="number" step="0.5"></div>
+        <div class="fg"><label for="sim-duree">Durée (années)</label><input id="sim-duree" type="number" min="1" max="60" step="1"></div>
+        <div class="fg"><label for="sim-objectif">Objectif (€, facultatif)</label><input id="sim-objectif" type="number" min="0" step="1000"></div>
+      </div>
+      <div class="mkpis" id="sim-kpis"></div>
+      <div class="sim-graphe"><canvas id="sim-chart" role="img" aria-label="Capital estimé mois par mois"></canvas></div>
+      <p class="sim-note" id="sim-note"></p>
+    </div>
   </div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+</div>
 
-    <!-- 1. Projection versements réguliers -->
-    <div class="card" id="card-sim-dca" style="grid-column:1/-1">
-      <div class="card-h"><span class="card-t">📈 Projection : versements réguliers</span></div>
-      <div class="card-b">
-        <div class="fg-row">
-          <div class="fg"><label>Capital de départ (€)</label><input id="sim-dca-start" type="number" value="0" step="100"></div>
-          <div class="fg"><label>Versement / mois (€)</label><input id="sim-dca-amt" type="number" value="200" step="10"></div>
-          <div class="fg"><label>Durée (années)</label><input id="sim-dca-years" type="number" value="20" step="1"></div>
-          <div class="fg"><label>Rendement annuel attendu (%)</label><input id="sim-dca-rate" type="number" value="7" step="0.5"></div>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:11px;color:var(--txt2)">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="dcaUseCurrentValue()" style="font-size:10px">Utiliser ma valeur portefeuille actuelle</button>
-        </div>
-        <div id="sim-dca-result" style="background:var(--bg3);border:1px solid var(--brd);border-radius:var(--rad);padding:1rem;margin-top:.6rem;font-size:13px"></div>
-        <div style="position:relative;height:220px;margin-top:.8rem"><canvas id="sim-dca-chart"></canvas></div>
-      </div>
+<div class="pane" id="pane-sim-cmp">
+  <div class="sim-barre" id="sim-enr-comparer"></div>
+  <div class="card" id="card-sim-comparer">
+    <div class="card-h">
+      <span class="card-t">Comparer des actifs</span>
+      <div class="rng" id="cmp-periode" role="group" aria-label="Période"></div>
     </div>
-
-    <!-- 2. Objectifs long terme -->
-    <div class="card" id="card-sim-goal" style="grid-column:1/-1">
-      <div class="card-h"><span class="card-t">🎯 Objectifs long terme</span></div>
-      <div class="card-b">
-        <div class="fg-row">
-          <div class="fg"><label>Capital de départ (€)</label><input id="sim-goal-start" type="number" value="0" step="100"></div>
-          <div class="fg"><label>Mon objectif (€)</label><input id="sim-goal-amt" type="number" value="100000" step="1000"></div>
-          <div class="fg"><label>Versement / mois (€)</label><input id="sim-goal-month" type="number" value="200" step="10"></div>
-          <div class="fg"><label>Rendement annuel (%)</label><input id="sim-goal-rate" type="number" value="7" step="0.5"></div>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:11px;color:var(--txt2)">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="goalUseCurrentValue()" style="font-size:10px">Utiliser ma valeur portefeuille actuelle</button>
-        </div>
-        <div id="sim-goal-result" style="background:var(--bg3);border:1px solid var(--brd);border-radius:var(--rad);padding:1rem;margin-top:.5rem;font-size:13px"></div>
+    <div class="card-b">
+      <div id="cmp-champ"></div>
+      <div class="sim-puces" id="cmp-actifs"></div>
+      <div id="cmp-rapides"></div>
+      <div class="sim-champs">
+        <div class="fg"><label for="cmp-capital">Capital de départ (€)</label><input id="cmp-capital" type="number" min="0" step="1000"></div>
+        <div class="fg"><label for="cmp-versement">Versement par mois (€)</label><input id="cmp-versement" type="number" min="0" step="10"></div>
       </div>
+      <div class="sim-note" id="cmp-etat" role="status"></div>
+      <div class="sim-graphe" id="cmp-graphe"><canvas id="cmp-chart" role="img" aria-label="Valeur de chaque actif dans le temps"></canvas></div>
+      <div id="cmp-table"></div>
+      <p class="sim-note" id="cmp-note"></p>
     </div>
-
-    <!-- 3. Comparateur d'actifs -->
-    <div class="card" id="card-sim-cmp" style="grid-column:1/-1">
-      <div class="card-h" style="flex-wrap:wrap;gap:.6rem">
-        <span class="card-t">⚖ Comparateur d'actifs</span>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-          <span style="font-size:11px;color:var(--txt2)">Plage :</span>
-          <div id="sim-cmp-range" style="display:flex;gap:3px"></div>
-          <span style="font-size:11px;color:var(--txt2);margin-left:8px">Capital de départ :</span>
-          <input id="sim-cmp-start" type="number" value="10000" step="1000"
-            style="width:90px;font-family:var(--mono);background:var(--bg3);border:1px solid var(--brd2);border-radius:var(--rad);padding:5px 8px;font-size:11px">
-        </div>
-      </div>
-      <div class="card-b">
-        <div class="fg-row">
-          <div class="fg"><label>Actif 1</label><input id="sim-cmp-1" placeholder="ex : EPA:CW8"  value="EPA:CW8"></div>
-          <div class="fg"><label>Actif 2</label><input id="sim-cmp-2" placeholder="ex : EPA:CAC"  value="EPA:CAC"></div>
-          <div class="fg"><label>Actif 3</label><input id="sim-cmp-3" placeholder="ex : EPA:ESE"  value="EPA:ESE"></div>
-        </div>
-        <div class="fg-row">
-          <div class="fg"><label>Actif 4 (optionnel)</label><input id="sim-cmp-4" placeholder="ex : EPA:SGO"></div>
-          <div class="fg"><label>Actif 5 (optionnel)</label><input id="sim-cmp-5" placeholder="ex : EPA:ACA"></div>
-        </div>
-        <button class="btn btn-primary" onclick="runEtfCompare()" style="margin-top:.4rem">Comparer</button>
-        <div id="sim-cmp-status" style="margin-top:.6rem;font-size:11px;color:var(--txt2)"></div>
-        <div style="position:relative;height:340px;margin-top:.8rem"><canvas id="sim-cmp-chart"></canvas></div>
-        <div id="sim-cmp-summary" style="margin-top:.6rem"></div>
-      </div>
-    </div>
-
   </div>
 </div>
 
@@ -3089,7 +3059,9 @@
 <script src="/js/expositions.js"></script>
 <script src="/js/pea-envies-versements.js"></script>
 <script src="/js/cours.js"></script>
+<script src="/js/recherche-titres.js"></script>
 <script src="/js/simulateurs.js"></script>
+<script src="/js/comparateur.js"></script>
 <script src="/js/fenetres.js"></script>
 <script src="/js/pea-saisies.js"></script>
 <script src="/js/utilisateurs.js"></script>

@@ -100,6 +100,7 @@ function renderMetrics() {
   // s'en sert pour pre-remplir sa ligne PEA, sans recalculer de son cote.
   window._peaPv = { eur: pv, pct: pvP, total: all ? Math.round((tv + cash) * 100) / 100 : null };
   if (typeof homeRender === "function") homeRender();
+  if (typeof smSuivreCours === "function") smSuivreCours();
   document.getElementById("m-fees").textContent = fees>0 ? eur(fees) : "—";
   document.getElementById("m-div").textContent  = divRec>0 ? eur(divRec) : "—";
   // Les cours viennent de changer : la vue d'ensemble suit si elle est affichée

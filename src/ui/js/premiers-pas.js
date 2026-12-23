@@ -27,6 +27,10 @@ const NAV_MODULES = {
     pas:  "Crée ton portefeuille crypto, puis importe ton historique ou ajoute tes cryptos.",
     // Ses tuiles (valeur, plus-value, courbe) n'existent qu'une fois le portefeuille créé
     tab: "crypto-dash", tuiles: [] },
+  "sec-simu": {
+    desc: "Où mène ton épargne, à partir de tes vrais comptes, et des actifs comparés entre eux.",
+    pas:  "Choisis le compte de départ et ton versement du mois : la courbe et la date de ton objectif suivent.",
+    tab: "sim", tuiles: ["sim-projet", "sim-objectif"] },
   "sec-comptes": {
     desc: "Budget mois par mois, catégories, prélèvements récurrents, récap de l'année.",
     pas:  "Ajoute les dépenses et les revenus du mois, chacun dans sa catégorie.",
@@ -40,7 +44,7 @@ const NAV_MODULES = {
     pas:  "Note ta première séance dans l'agenda : les heures se cumulent seules.",
     tab: "sp-agenda", tuiles: ["sport", "sport-goal"] },
   "sec-patri": {
-    desc: "Tous tes comptes relevés une fois par mois, valeur nette, simulateurs de placement.",
+    desc: "Tous tes comptes relevés une fois par mois, valeur nette mois après mois.",
     pas:  "Crée tes comptes (livret, assurance vie…), puis fais le relevé du mois.",
     tab: "pa-comptes", tuiles: ["patrimoine", "patri-rappel"] },
   "sec-sante": {
@@ -106,7 +110,7 @@ function _afficherModule(secId, on) {
 function _enregistrerUiPrefs() {
   if (!_hydrationDone) return;
   if (!(window.pywebview && pywebview.api && pywebview.api.save_ui_prefs)) return;
-  try { pywebview.api.save_ui_prefs(S.uiPrefs); } catch (e) {}
+  try { return pywebview.api.save_ui_prefs(S.uiPrefs); } catch (e) {}
 }
 
 /** Redessine la barre latérale (après un changement de modules). */

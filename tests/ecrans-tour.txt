@@ -28,6 +28,7 @@ sp-stats
 pa-vue
 pa-comptes
 sim
+sim-cmp
 sa-suivi
 sa-mesures
 sa-goals

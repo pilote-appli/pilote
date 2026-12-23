@@ -2,6 +2,23 @@
   "_lisez_moi": "Une fiche par version, la plus récente en tête. Elle s'affiche avant l'installation (lue sur GitHub au tag de la version), une fois après, puis dans Paramètres → Mises à jour. Écrite pour l'utilisateur : ce qui change pour lui, pas pour le code. Clés : version, date (AAAA-MM-JJ), titre, nouveau, ameliore, corrige (listes, chacune facultative). Gras : ce qui précède « : » en tête de ligne l'est tout seul ; **texte** met autre chose en gras, mais seulement à partir de la fiche de la 4.4.54 (une 4.4.52 afficherait les étoiles dans « Mise à jour disponible »).",
   "versions": [
     {
+      "version": "4.4.94",
+      "date": "2026-12-23",
+      "titre": "Des simulateurs tout neufs",
+      "nouveau": [
+        "Simulateurs : ils ont leur propre section, sous Bourse, avec deux pages, Mon projet et Comparer. Tu peux la déplacer ou la masquer comme les autres.",
+        "Mon projet : pars de la valeur du jour de ton PEA, de tes CTO, de ta crypto ou d'un autre montant. Additionne-les, ou sépare-les avec un versement et un rendement pour chacun. La date de ton objectif se lit sur la courbe.",
+        "Comparer : un nom suffit pour trouver une action, un ETF ou une crypto, plus besoin du ticker. Tes titres et ta wishlist s'ajoutent en un clic, et tes propres comptes peuvent entrer dans la comparaison.",
+        "Simulations enregistrées : donne un nom à une simulation et reprends-la plus tard.",
+        "Courbes du PEA et des CTO : « Autre titre » les compare à l'action ou à l'ETF de ton choix, en plus du CAC 40, du S&P 500 et de l'ETF World.",
+        "Accueil : deux tuiles à ajouter, Mon projet et Date de l'objectif."
+      ],
+      "ameliore": [
+        "Comparer : les dividendes sont comptés, et tu peux ajouter un versement par mois.",
+        "Liste des titres : mise à jour, avec plus de 300 ETF en plus, dont les nouveaux iShares pour PEA (Nasdaq 100, Émergents et Monde entier). Ajouter une position et la wishlist les trouvent aussi."
+      ]
+    },
+    {
       "version": "4.4.93",
       "date": "2026-12-22",
       "titre": "Tes relevés PDF protégés enfin lus",

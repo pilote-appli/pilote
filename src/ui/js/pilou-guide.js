@@ -47,6 +47,7 @@ const PILOU_REACTIONS = {
   "sec-pea":     "Le PEA&#8239;? Je suivrai tes lignes et leurs cours chaque jour.",
   "sec-cto":     "Un compte-titres&#8239;? Chacun aura sa section à lui.",
   "sec-crypto":  "Les cryptos&#8239;? Je les suis en euros, comme des actions.",
+  "sec-simu":    "Les simulateurs&#8239;? On verra ensemble où mène ton épargne.",
   "sec-comptes": "Le budget&#8239;? On saura où passe chaque euro.",
   "sec-sport":   "Le sport&#8239;? Bon choix. Je garderai tes séances et tes objectifs.",
   "sec-patri":   "Le patrimoine&#8239;? Un relevé par mois, et tu vois ta valeur nette évoluer.",
@@ -87,6 +88,12 @@ const PILOU_VISITE = {
     { tab: _visiteCrypto("crypto-pos"), h: "pensif", t: "Crypto par crypto",
       x: "Chaque crypto avec sa plus-value. L'historique s'importe depuis Trade Republic ou depuis ta plateforme." },
   ],
+  "sec-simu": [
+    { tab: "sim", h: "joyeux", t: "Où mène son épargne",
+      x: "En partant de ses comptes d'aujourd'hui et d'un versement par mois&nbsp;: sa courbe, et la date de son objectif." },
+    { tab: "sim-cmp", h: "pensif", t: "Comparer des actifs",
+      x: "Un nom suffit pour trouver une action ou un ETF. Son propre PEA peut entrer dans la comparaison." },
+  ],
   "sec-comptes": [
     { tab: "fin-month", c: "#card-fin-chart-pie", t: "Ses dépenses du mois",
       x: "Chaque dépense et chaque revenu dans sa catégorie, avec les prélèvements qui reviennent tous les mois." },
@@ -114,8 +121,6 @@ const PILOU_VISITE = {
       x: "Sa valeur nette&nbsp;: comptes et placements, moins ses dettes, mois après mois." },
     { tab: "pa-comptes", h: "pensif", t: "Le relevé du mois",
       x: "Une fois par mois, il note le solde de chaque compte. Deux minutes, et la courbe se met à jour." },
-    { tab: "sim", h: "joyeux", t: "Les simulateurs",
-      x: "Combien rapporterait un versement chaque mois pendant dix ans&#8239;? Les simulateurs répondent." },
   ],
   "sec-taches": [
     { tab: "tc-liste", h: "content", t: "Ses tâches",

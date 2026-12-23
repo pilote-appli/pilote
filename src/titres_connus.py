@@ -19,8 +19,12 @@ Deux sources :
     bien ce titre). Une valeur rachetée ou retirée de la cote se retire
     d'ici ; une nouvelle s'ajoute, puis se vérifie.
   * titres_listes.py, fabriqué par tests/generer_titres.py à partir des
-    listes officielles d'Euronext et de Xetra : environ 6 400 titres en
-    euros (actions d'Europe et des États-Unis, ETF, ETC, ETN).
+    listes officielles d'Euronext et de Xetra : environ 7 100 titres en
+    euros (actions d'Europe et des États-Unis, ETF, ETC, ETN), avec leur nom
+    complet et un poids.
+
+Il sert aussi à chercher un titre par son nom, sans internet (`chercher`,
+4.4.94) : comparateur des Simulateurs, « Ajouter une position », Wishlist.
 """
 import re
 import unicodedata
@@ -350,7 +354,7 @@ def _construire():
         # mot (« Amundi MSCI World » ressemble à dix autres fonds)
         if not _ETF.search(_norm(nom)):
             noms += [(tuple(mots_utiles(n)), isin, 0) for n in [nom] + [a for a in autres.split("|") if a]]
-    for isin, sym, nom, genre in LISTES:
+    for isin, sym, nom, genre, *_ in LISTES:
         if sym not in par_isin.setdefault(isin, []):
             par_isin[isin].append(sym)
         if genre == "action" and not _ETF.search(_norm(nom)):
@@ -403,3 +407,126 @@ def par_nom(nom: str) -> list:
         if isin not in out:
             out.append(isin)
     return out[:4]
+
+
+# ── Recherche par nom (4.4.94) ────────────────────────────────────────────────
+#
+# « nasdaq pea », « or physique », « airbus », « CW8 », un ISIN : chaque mot tapé
+# doit commencer un mot du nom complet (ou du ticker), dans n'importe quel ordre.
+# Un titre coté à Paris et à Xetra ne sort qu'une fois.
+
+# ETF éligibles au PEA dont le nom ne le dit pas : « world pea » doit rendre CW8.
+# Vérifiés sur justETF le 28/09/2026 (voir PEA_ETF_BOOST dans server.py).
+_PEA_SANS_LE_DIRE = {"CW8.PA", "EWLD.PA", "ESE.PA", "ETZ.PA", "CAC.PA", "MFEC.PA", "MEUD.PA"}
+
+# Ce qu'on tape en français -> ce que disent les noms, presque tous en anglais
+_SYNONYMES = {
+    "monde": "world", "mondial": "world", "emergent": "emerging", "emergents": "emerging",
+    "or": "gold", "argent": "silver", "physique": "physical", "petrole": "oil", "gaz": "gas",
+    "cuivre": "copper", "eau": "water", "sante": "health", "energie": "energy", "luxe": "luxury",
+    "defense": "defence", "banque": "banks", "banques": "banks", "inde": "india", "chine": "china",
+    "japon": "japan", "allemagne": "germany", "espagne": "spain", "italie": "italy", "coree": "korea",
+    "bresil": "brazil", "amerique": "america", "asie": "asia", "usa": "us", "americain": "us",
+    "obligation": "bond", "obligations": "bond", "immobilier": "property", "dividende": "dividend",
+    "dividendes": "dividend", "monetaire": "overnight", "robotique": "robotics", "nucleaire": "nuclear",
+    "semiconducteur": "semiconductor", "semiconducteurs": "semiconductor", "couvert": "hedged",
+    "euro": "eur", "spatial": "space", "technologie": "technology", "matieres": "commodity", "petites": "small",
+}
+_MOTS_RECHERCHE_VIDES = {"de", "du", "des", "la", "le", "les", "un", "une", "sur", "en", "et", "the",
+                         "of", "ucits", "action", "actions", "tracker", "l", "d"}
+_PLACES_NOM = {"PA": "Paris", "DE": "Xetra", "AS": "Amsterdam", "BR": "Bruxelles", "LS": "Lisbonne",
+               "MI": "Milan", "IR": "Dublin", "MC": "Madrid", "HE": "Helsinki", "VI": "Vienne"}
+_recherche = None
+
+
+def _norm_recherche(s: str) -> str:
+    """Comme _norm, et « S&P 500 », « SP500 », « S+P 500 » ne font qu'un."""
+    n = re.sub(r"\b(?:s p|sp) ?(\d{3})\b", r"sp\1", _norm(s))
+    return "sp500" if n in ("s p", "sp") else n
+
+
+def _fiches() -> list:
+    """Un titre par ISIN : la cotation du catalogue à la main, sinon Paris ou sa
+    place d'origine, sauf quand Xetra échange 30 fois plus (poids + 15) : une
+    cotation presque morte donnerait une courbe en escalier."""
+    global _recherche
+    if _recherche is not None:
+        return _recherche
+    try:
+        from titres_listes import TITRES as LISTES
+    except ImportError:
+        LISTES = []
+    par_isin = {}
+    for isin, sym, nom, genre, complet, poids in LISTES:
+        par_isin.setdefault(isin, []).append((sym, complet, genre, poids, nom))
+    fiches = []
+    main = {isin: (sym, nom, autres) for isin, sym, nom, autres in TITRES}
+    for isin in list(main) + [i for i in par_isin if i not in main]:
+        l = par_isin.get(isin, [])
+        poids = max([x[3] for x in l] or [50])
+        if isin in main:
+            sym, nom, autres = main[isin]
+            genre = l[0][2] if l else ("etf" if _ETF.search(_norm(nom)) else "action")
+            poids = min(99, poids + 20)          # les plus courants d'abord
+        else:
+            sym, nom, genre, _, autres = max(l, key=lambda x: (x[3] + (0 if x[0].endswith(".DE") else 15), x[0]))
+            # Le nom de la bourse n'aide que pour une action (« ADVANCED MIC.DEV. »)
+            autres = autres if genre == "action" else ""
+        plus = " pea" if sym in _PEA_SANS_LE_DIRE else ""
+        texte = _norm_recherche(nom + " " + autres.replace("|", " ") + plus + ("" if genre == "action" else " " + genre))
+        fiches.append({"texte": " " + texte + " ", "racines": {x.split(".")[0].lower() for x in [sym] + [y[0] for y in l]},
+                       "sym": sym, "nom": nom, "genre": genre, "isin": isin, "poids": poids})
+    _recherche = fiches
+    return fiches
+
+
+def _resultat(f: dict) -> dict:
+    return {"symbol": f["sym"], "nom": f["nom"], "genre": f["genre"], "isin": f["isin"],
+            "place": _PLACES_NOM.get(f["sym"].rsplit(".", 1)[-1], "")}
+
+
+def chercher(q: str, n: int = 8) -> list:
+    """Les titres du catalogue qui répondent à la recherche, les plus pertinents
+    puis les plus échangés d'abord : [{symbol, nom, genre, isin, place}]."""
+    brut = (q or "").strip()
+    isin = brut.upper()
+    if re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}\d", isin):
+        return [_resultat(f) for f in _fiches() if f["isin"] == isin]
+    tape = re.sub(r"(?i)^(epa|etr|ams|lon):|\.(pa|de|as|br|ls|mi|ir)$", "", brut)
+    mots = _norm_recherche(tape).split()
+    mots = [m for m in mots if m not in _MOTS_RECHERCHE_VIDES] or mots
+    if not mots or len("".join(mots)) < 2:
+        return []
+
+    def note(f, m):
+        """0 : absent ; 2 : début d'un mot ; 3 : mot entier ou ticker."""
+        if m in f["racines"]:
+            return 3
+        voulus = (m, _SYNONYMES[m]) if m in _SYNONYMES else (m,)
+        if not any(" " + v in f["texte"] for v in voulus):
+            return 0
+        return 3 if any(" " + v + " " in f["texte"] for v in voulus) else 2
+
+    for tolere in (0, 1):            # rien avec tous les mots : un mot de trop est pardonné
+        if tolere and len(mots) < 2:
+            break
+        trouves = []
+        for f in _fiches():
+            notes = [note(f, m) for m in mots]
+            if notes.count(0) > tolere:
+                continue
+            # « world » est aussi le ticker d'un petit ETF : un mot du nom n'est pas un ticker
+            ticker = len(mots) == 1 and mots[0] in f["racines"] and " " + mots[0] + " " not in f["texte"]
+            tete = f["genre"] == "action" and f["texte"].startswith(" " + mots[0])
+            tete = tete and (12 if f["texte"].startswith(" " + mots[0] + " ") else 3)   # « gold » : pas Goldman
+            trouves.append((sum(notes) * 12 / len(mots) + f["poids"] + 60 * ticker + tete, f))
+        if trouves:
+            trouves.sort(key=lambda x: (-x[0], len(x[1]["nom"]), x[1]["nom"]))
+            return [_resultat(f) for _, f in trouves[:n]]
+    return []
+
+
+def nom_de(sym: str) -> str:
+    """Le nom complet d'un ticker (« CW8.PA », « EPA:CW8 » déjà converti), ou ""."""
+    isin = par_ticker(sym)
+    return next((f["nom"] for f in _fiches() if f["isin"] == isin), "") if isin else ""

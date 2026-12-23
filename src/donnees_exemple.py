@@ -89,8 +89,9 @@ def pea():
         {"id": 5, "texte": "Réserver le train des vacances", "date": jour(35), "faite": False},
     ]
     # Les tuiles qui montrent le plus de mise en page d'abord (marchés, listes,
-    # barres, sélecteurs) : ce sont elles qu'on veut voir rendues sur Mac
-    tuiles = ["mo-derniere", "co-forme", "ga-sommeil", "ga-forme", "ga-pas", "ga-intensite", "ga-cycle", "ga-record", "ga-records", "tc-retard", "bilan","crypto:c2", "crypto-pv:c2", "crypto-courbe:c2", "pea", "cto-perf:c1", "bourse-perf", "marches", "ag-jour", "ag-semaine", "ag-notes", "pense-bete", "pa-repartition", "pa-objectif", "pea-div",
+    # barres, sélecteurs) : ce sont elles qu'on veut voir rendues sur Mac.
+    # Sans « ga-cycle » (Arthur, 23/12/2026) : la tuile Cycle n'a pas sa place chez Brice
+    tuiles = ["mo-derniere", "co-forme", "ga-sommeil", "ga-forme", "ga-pas", "ga-intensite", "ga-record", "ga-records", "tc-retard", "bilan","crypto:c2", "crypto-pv:c2", "crypto-courbe:c2", "pea", "cto-perf:c1", "bourse-perf", "marches", "ag-jour", "ag-semaine", "ag-notes", "pense-bete", "pa-repartition", "pa-objectif", "pea-div",
               "sport-annee", "poids", "bourse-totale", "pea-5ans", "pea-plafond", "sport-semaine",
               "fin-solde", "sante-ajout", "sport-ajout", "pret-mensualite", "pea-wish", "pa-an",
               "sport-derniere", "sport-km", "pret-gains", "fin-revenu", "depense", "pea-div-next",
@@ -130,7 +131,7 @@ def pea():
             "premiersPas": True,
             "nouveautesVues": "999.0.0",      # pas de fiche des nouveautés par-dessus l'écran
             # ni de fenêtre « Nouveau module » : tous déjà proposés, tous affichés
-            "modulesConnus": ["sec-pea", "sec-cto", "sec-crypto", "sec-comptes", "sec-pret", "sec-sport",
+            "modulesConnus": ["sec-pea", "sec-cto", "sec-crypto", "sec-simu", "sec-comptes", "sec-pret", "sec-sport",
                               "sec-patri", "sec-sante", "sec-garmin", "sec-actus", "sec-agenda", "sec-taches"],
             "montresProposees": True,         # section Montres déjà proposée (4.4.54)
             "dash": [{"id": t, "on": True} for t in tuiles],

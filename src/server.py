@@ -268,7 +268,11 @@ def get_prices(tickers, stale=None):
 # ─── Historiques ──────────────────────────────────────────────────────────────
 
 def fetch_yahoo_history(yahoo_ticker: str, range_param: str = "max", interval: str = "1d",
-                        since: str | None = None):
+                        since: str | None = None, ajuste: bool = False):
+    # ajuste : clotures dividendes reinvestis (adjclose de Yahoo), pour comparer
+    # deux titres. Mesure le 23/12/2026 : sur 5 ans, l'ETF CAC 40 qui distribue
+    # (CAC.PA) fait 18,7 % sans ses dividendes et 37,1 % avec, exactement comme
+    # celui qui capitalise (CACC.PA).
     # range=max : Yahoo ignore interval=1d et renvoie un point par SEMAINE (titre
     # recent, WPEA) ou par MOIS (indice ancien, CAC 40), date du debut de la
     # periode mais au cours de sa fin (mesure le 03/10/2026). On demande donc la
@@ -303,6 +307,8 @@ def fetch_yahoo_history(yahoo_ticker: str, range_param: str = "max", interval: s
 
             timestamps = result[0].get("timestamp", [])
             closes_raw = result[0].get("indicators", {}).get("quote", [{}])[0].get("close", [])
+            if ajuste:
+                closes_raw = (result[0].get("indicators", {}).get("adjclose") or [{}])[0].get("adjclose") or closes_raw
             if not timestamps or not closes_raw:
                 continue
 
@@ -334,15 +340,19 @@ def fetch_yahoo_history(yahoo_ticker: str, range_param: str = "max", interval: s
     return None
 
 
-def get_history(tickers, range_param: str = "max", stale=None, since=None):
+AJUSTE = "::adj"     # fin de cle du cache : cours dividendes reinvestis
+
+
+def get_history(tickers, range_param: str = "max", stale=None, since=None, ajuste: bool = False):
     """
     Cache separe par range pour permettre du daily sur les courtes plages.
     Yahoo injoignable : dernier historique connu, ticker ajoute a `stale`
     (meme regle que get_prices).
     `since` (range=max seulement) : l'historique ne remonte que jusque-la. Une
     entree du cache ne sert que si elle remonte au moins aussi loin.
+    `ajuste` : dividendes reinvestis (comparateur des Simulateurs), garde a part.
     """
-    cache_key_suffix = f"::{range_param}"
+    cache_key_suffix = f"::{range_param}" + (AJUSTE if ajuste else "")
     if range_param != "max":
         since = None
     result, now = {}, time.time()
@@ -356,7 +366,7 @@ def get_history(tickers, range_param: str = "max", stale=None, since=None):
             if couvre and (now - cached["ts"]) < HISTORY_CACHE_TTL:
                 result[tk] = {"dates": cached["dates"], "closes": cached["closes"]}
                 continue
-        data = fetch_yahoo_history(ytk, range_param=range_param, interval="1d", since=since)
+        data = fetch_yahoo_history(ytk, range_param=range_param, interval="1d", since=since, ajuste=ajuste)
         if data:
             with _lock:
                 _history_cache[cache_key] = {**data, "ts": now, "since": since}
@@ -646,16 +656,21 @@ def get_keystats(tickers):
 # sous ce ticker, eligibilite PEA). Plusieurs noms etaient faux (WPEA est un
 # iShares, ESE et ETZ des BNP Paribas Easy, PEMS/PE500/PUST des Amundi), PANX
 # n'est pas un Nasdaq-100, MFEC n'est pas un STOXX 600 et PCEH n'existe plus.
+# Ajoutes le 23/12/2026 : DCAM, SPEA, et les trois iShares du 17/12 (NPEA, MPEA,
+# APEA). Les autres ETF viennent du catalogue (titres_connus.chercher).
 _WORLD = [("WPEA.PA",  "iShares MSCI World Swap PEA UCITS ETF EUR (Acc)"),
           ("CW8.PA",   "Amundi MSCI World Swap UCITS ETF EUR Acc"),
-          ("EWLD.PA",  "Amundi MSCI World Swap UCITS ETF EUR Dist")]
+          ("EWLD.PA",  "Amundi MSCI World Swap UCITS ETF EUR Dist"),
+          ("DCAM.PA",  "Amundi PEA Monde (MSCI World) UCITS ETF")]
 _SP500 = [("ESE.PA",   "BNP Paribas Easy S&P 500 UCITS ETF EUR"),
           ("PE500.PA", "Amundi PEA S&P 500 Screened UCITS ETF Acc"),
-          ("PSP5.PA",  "Amundi PEA S&P 500 UCITS ETF Acc")]
+          ("PSP5.PA",  "Amundi PEA S&P 500 UCITS ETF Acc"),
+          ("SPEA.PA",  "iShares S&P 500 Swap PEA UCITS ETF EUR (Acc)")]
 _CAC   = [("CAC.PA",   "Amundi CAC 40 UCITS ETF Dist")]
 _STOXX = [("ETZ.PA",   "BNP Paribas Easy STOXX Europe 600 UCITS ETF")]
 _EMERG = [("PAEEM.PA", "Amundi PEA Emergent (MSCI Emerging) ESG Transition UCITS ETF Acc"),
-          ("PEMS.PA",  "Amundi PEA Emergent (MSCI Emerging) ESG Transition UCITS ETF S - Acc")]
+          ("PEMS.PA",  "Amundi PEA Emergent (MSCI Emerging) ESG Transition UCITS ETF S - Acc"),
+          ("MPEA.PA",  "iShares MSCI Emerging Markets Swap PEA UCITS ETF EUR (Acc)")]
 PEA_ETF_BOOST = {
     "msci world":  _WORLD,
     "world":       _WORLD,
@@ -663,7 +678,8 @@ PEA_ETF_BOOST = {
     "s&p":         _SP500,
     "sp500":       [_SP500[0], _SP500[2]],
     "nasdaq":      [("PNAS.PA",  "Amundi PEA Nasdaq-100 UCITS ETF S Acc"),
-                    ("PUST.PA",  "Amundi PEA Nasdaq-100 UCITS ETF Acc")],
+                    ("PUST.PA",  "Amundi PEA Nasdaq-100 UCITS ETF Acc"),
+                    ("NPEA.PA",  "iShares NASDAQ 100 Swap PEA UCITS ETF EUR (Acc)")],
     "us tech":     [("PANX.PA",  "Amundi PEA US Tech Screened UCITS ETF Acc")],
     "cac 40":      _CAC,
     "cac":         _CAC,
@@ -673,7 +689,8 @@ PEA_ETF_BOOST = {
     "msci emu":    [("MFEC.PA",  "Amundi Core MSCI EMU UCITS ETF Acc")],
     "emerging":    _EMERG,
     "emergents":   _EMERG,
-    "acwi":        [("GPEA.PA",  "Amundi PEA Global (MSCI ACWI) UCITS ETF Acc")],
+    "acwi":        [("GPEA.PA",  "Amundi PEA Global (MSCI ACWI) UCITS ETF Acc"),
+                    ("APEA.PA",  "iShares MSCI All Country World Swap PEA UCITS ETF EUR (Acc)")],
 }
 
 # Index des principales actions CAC 40 / SBF 120 (Yahoo ne renvoie pas toujours
@@ -803,7 +820,64 @@ def _boost_local_etf(query: str) -> list:
                 "peaScore":  200,
             })
 
+    # 3. Le reste du catalogue : ETF de Paris et de Xetra, actions d'Europe et
+    #    des Etats-Unis cotees en euros
+    import titres_connus
+    for t in titres_connus.chercher(query, 6):
+        if t["symbol"] not in seen:
+            seen.add(t["symbol"])
+            matches.append({
+                "symbol":    t["symbol"], "shortname": t["nom"],
+                "exchange":  t["place"], "type": "Action" if t["genre"] == "action" else "ETF",
+                "peaScore":  100 if t["symbol"].endswith(".PA") else 70,
+            })
     return matches
+
+
+_MOTS_SOCIETE = {"corp", "corporation", "inc", "incorporated", "usa", "sa", "se", "plc", "co", "company",
+                 "ltd", "limited", "ag", "nv", "holding", "holdings", "group", "the", "spa", "ab", "asa", "oyj"}
+
+
+def chercher_titres(query: str, en_ligne: bool = False) -> list:
+    """Recherche par nom du comparateur (Simulateurs) : le catalogue d'abord,
+    puis Yahoo si `en_ligne`. Que des cotations en euros : comparer des
+    courbes en dollars et en euros melangerait le titre et la devise."""
+    import titres_connus
+    res = titres_connus.chercher(query)
+    if not en_ligne:
+        return res
+    # « Rocket Lab Corp », « … Corporation » et « … USA Inc » : une seule societe
+    def cle_nom(nom):
+        return " ".join(m for m in re.findall(r"[a-z0-9]+", _normalize_search(nom)) if m not in _MOTS_SOCIETE)
+    vus, noms = {r["symbol"] for r in res}, {cle_nom(r["nom"]) for r in res}
+    try:
+        quotes = _yahoo_search_brut(query)
+    except Exception as e:
+        print(f"[server] titres {query}: {e}", flush=True)
+        return res
+    plus = []
+    for q in quotes:
+        sym = q.get("symbol") or ""
+        nom = (q.get("longname") or q.get("shortname") or "").strip()
+        suf = "." + sym.rsplit(".", 1)[-1] if "." in sym else ""
+        if not nom or q.get("quoteType") not in ("EQUITY", "ETF", "MUTUALFUND"):
+            continue
+        if suf in _PLACES_EUR:
+            plus.append((_rang_place(suf, ""), {
+                "symbol": sym, "nom": nom, "genre": "action" if q["quoteType"] == "EQUITY" else "etf",
+                "isin": "", "place": q.get("exchDisp") or ""}))
+        elif not suf:           # New York (« NVDA ») : sa cotation en euros du catalogue
+            euros = [t for i in titres_connus.par_nom(nom)[:1] for t in titres_connus.chercher(i)]
+            if euros and sym == query.strip().upper():   # le ticker exact : en tete
+                res = euros + [r for r in res if r["symbol"] != euros[0]["symbol"]]
+                vus.add(euros[0]["symbol"])
+            plus += [((0, 0), t) for t in euros]
+    for _, r in sorted(plus, key=lambda x: x[0]):
+        cle = cle_nom(r["nom"])
+        if r["symbol"] not in vus and cle not in noms:
+            vus.add(r["symbol"]); noms.add(cle)
+            res.append(r)
+    return res[:10]
 
 
 def fetch_yahoo_search(query: str, limit: int = 6):
@@ -1227,7 +1301,10 @@ def dump_cache() -> dict:
     with _lock:
         return {
             "prices":  {k: dict(v) for k, v in _cache.items()},
-            "history": {k: {"dates": v["dates"], "closes": v["closes"]} for k, v in _history_cache.items()},
+            # Sans les historiques du comparateur (16 ans par titre essaye) : ils
+            # gonfleraient pea_data.json de 80 Ko chacun, pour rien
+            "history": {k: {"dates": v["dates"], "closes": v["closes"]} for k, v in _history_cache.items()
+                        if not k.endswith(AJUSTE)},
         }
 
 
@@ -1453,7 +1530,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             except ValueError:
                 since = None
             stale = []   # rendus depuis le cache faute de Yahoo
-            history = get_history(tickers, range_param=range_p, stale=stale, since=since)
+            history = get_history(tickers, range_param=range_p, stale=stale, since=since,
+                                  ajuste=params.get("dividendes", [""])[0] == "1")
             return self._json(200, {"ok": True, "history": history, "stale": stale})
 
         if parsed.path == "/sparkline":
@@ -1478,6 +1556,17 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             if params.get("local", ["0"])[0] == "1":
                 return self._json(200, {"ok": True, "results": _boost_local_etf(q)[:6]})
             return self._json(200, {"ok": True, "results": fetch_yahoo_search(q)})
+
+        if parsed.path == "/titres":
+            # Comparateur des Simulateurs : q=nom (web=1 : Yahoo en plus), ou
+            # noms=CW8.PA,CAC.PA : le nom complet de tickers deja choisis
+            import titres_connus
+            syms = [s.strip() for s in params.get("noms", [""])[0].split(",") if s.strip()][:40]
+            if syms:
+                return self._json(200, {"ok": True, "noms": {s: titres_connus.nom_de(to_yahoo(s)) for s in syms}})
+            q = params.get("q", [""])[0].strip()[:80]
+            return self._json(200, {"ok": True, "results":
+                                    chercher_titres(q, params.get("web", ["0"])[0] == "1") if len(q) >= 2 else []})
 
         if parsed.path == "/isin":
             # Import des releves : cotations en euros d'un ISIN, ou d'un nom

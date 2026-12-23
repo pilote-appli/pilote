@@ -488,7 +488,11 @@ Les comparaisons CAC 40 et S&P 500 étaient mensuelles.
   `renderMetrics` et `ctoRenderMetrics`) redessine la courbe quand ce dernier
   point bouge. Les jours passés restent ceux de l'historique. Vérifié sur le banc :
   même chiffre sur la carte et la courbe, PEA et CTO, et après un changement de cours.
-* Comparateur d'ETF (Simulateurs), plage « 15 ans » : `since` = 16 ans.
+* Comparateur (Simulateurs) : `since` = 16 ans (`docs/modules/simulateurs.md`).
+* **N'importe quel titre en comparaison (4.4.94)** : « Autre titre » ouvre la
+  recherche par nom des Simulateurs (`rtChamp`). Trois au plus, dividendes
+  réinvestis, dans `S.uiPrefs.benchTitres`, communs au PEA et aux CTO comme les
+  trois cases ; même calcul qu'elles (`_benchActifs`, `_buildBenchSeries`).
 * **Courbes de comparaison (CAC 40, S&P 500, ETF World), 4.3.16** : « et si
   chaque versement avait acheté l'indice ». `_buildBenchSeries` prend pour flux
   les versements et retraits (`S.depots`), comme `computePnl`. Jusqu'à la 4.3.15

@@ -67,17 +67,15 @@ restaient « à choisir »), puis « améliore la lecture des PDF et des CSV ».
     États-Unis, ETF PEA courants, avec les noms qu'écrivent les banques.
     Vérifié par `python tests/verifier_catalogue.py` (cours en euros, l'ISIN
     rend ce titre ; Rheinmetall et l'ETF ACWI d'iShares acceptés, voir le script).
-  * `titres_listes.py`, **fabriqué** par `python tests/generer_titres.py
-    <actions Euronext.csv> <Xetra.csv>` à partir des listes officielles
-    (Euronext : Produits, Actions, Télécharger ; Xetra :
-    t7-xetr-allTradableInstruments.csv sur cashmarket.deutsche-boerse.com) :
-    6 405 titres en euros au 30/10/2026 (3 087 actions dont 832 américaines, 2 967
-    ETF, 351 ETC/ETN), chaque ticker vérifié chez Yahoo (cours en euros échangé
-    depuis moins de 60 jours ; 373 écartés). Actions d'Euronext sur leur place
-    (.PA, .AS, .BR, .LS, .MI, .IR), tout Xetra en .DE (cotation des CTO). La
-    liste des ETF d'Euronext ne se télécharge pas (page d'erreur) : les ETF de
-    Paris viennent du catalogue à la main et de la recherche Yahoo. Relancer le
-    générateur de temps en temps (introductions, radiations).
+  * `titres_listes.py`, **fabriqué** par `python tests/generer_titres.py`,
+    qui télécharge lui-même les listes officielles (actions et ETF d'Euronext,
+    Xetra ; ~40 s) : 7 109 titres en euros au 23/12/2026 (3 047 actions, 3 704 ETF,
+    358 ETC/ETN), chaque ticker vérifié chez Yahoo (440 écartés : pas de cours en
+    euros récent). Actions d'Euronext sur leur place, ETF de Paris en .PA, tout
+    Xetra en .DE. Une ligne : ISIN, ticker, nom de la bourse, genre, nom complet,
+    poids (0 à 99, capitalisation ou échanges : range les résultats de la
+    recherche des Simulateurs). Relancer le générateur de temps en temps
+    (introductions, radiations).
 * **Reconnaissance par le nom** (`par_nom`) : mots du nom sans le bruit des banques
   et de Xetra (« CIE DE », « ACT.A », « SE », « INH. O.N. », « DL-,01 »…), un
   titre convient si tous les mots d'un de ses noms sont dans le nom lu (ou en

@@ -441,7 +441,7 @@ function computePnl(series, range) {
    BOUTONS DE PLAGE
 ───────────────────────────────────────────────────────────────────────── */
 /* ═════════════════════════════════════════════════════════════════════════
-   BENCHMARKS : CAC 40, S&P 500, ETF World
+   BENCHMARKS : CAC 40, S&P 500, ETF World, et tout titre ajouté par son nom
    Chaque benchmark = "et si tous mes depots avaient achete cet indice ?"
    → meme axe EUR que la valeur portefeuille, comparaison directe.
 ═════════════════════════════════════════════════════════════════════════ */
@@ -456,7 +456,60 @@ const BENCH_COLORS  = { cac40: "#7c3aed", sp500: "#ea580c", world: "#0d9488" }; 
 let _benchHistory = {};
 let _benchEnabled = { cac40: false, sp500: false, world: false };
 
-async function _loadBenchHistory(bench) {
+/* Titres ajoutés (4.4.94) avec la recherche des Simulateurs, dividendes
+   réinvestis : S.uiPrefs.benchTitres = [{ s, n, coul }], communs au PEA et aux
+   CTO comme les trois cases. Leur clé ici : « t:CW8.PA ». */
+const BENCH_COULEURS_TITRES = ["#2563eb", "#ca8a04", "#65a30d"];
+const _benchTitres = () => (S.uiPrefs && Array.isArray(S.uiPrefs.benchTitres)) ? S.uiPrefs.benchTitres : [];
+/** Les comparaisons à tracer : {cle, ticker, nom, couleur, dividendes}. */
+function _benchActifs() {
+  return Object.keys(_benchEnabled).filter(b => _benchEnabled[b])
+    .map(b => ({ cle: b, ticker: BENCH_TICKERS[b], nom: BENCH_NAMES[b], couleur: BENCH_COLORS[b] }))
+    .concat(_benchTitres().map(t => ({ cle: "t:" + t.s, ticker: t.s, nom: rtNomCourt(t.n), dividendes: true,
+                                       couleur: BENCH_COULEURS_TITRES[t.coul] || BENCH_COULEURS_TITRES[0] })));
+}
+/** Les cases des trois raccourcis, puis une puce par titre ajouté. */
+function _benchDessinerCases() {
+  const box = document.getElementById("perf-bench-cases");
+  if (!box) return;
+  const lib = { cac40: ["CAC 40 (hors div.)", "Indice de prix : les dividendes n'y sont pas réinvestis"],
+                sp500: ["S&P 500 (€)", "ETF BNP Paribas Easy S&P 500 en euros (ESE), dividendes réinvestis"], world: ["ETF World", ""] };
+  const encre = c => `color:color-mix(in srgb, ${c} 60%, var(--txt))`;
+  box.innerHTML = Object.keys(_benchEnabled).map(b => `<label><input type="checkbox" data-bench="${b}"${_benchEnabled[b] ? " checked" : ""}>
+      <span style="${encre(BENCH_COLORS[b])}" title="${escHtml(lib[b][1])}">${escHtml(lib[b][0])}</span></label>`).join("")
+    + _benchTitres().map((t, i) => `<span class="sim-puce on" title="${escHtml(t.n)}, dividendes réinvestis">
+      <i class="sim-pt" style="background:${BENCH_COULEURS_TITRES[t.coul] || BENCH_COULEURS_TITRES[0]}"></i>${escHtml(rtNomCourt(t.n))}
+      <button type="button" data-t="${i}" aria-label="Retirer ${escHtml(rtNomCourt(t.n))}"><i class="ph ph-x"></i></button></span>`).join("");
+  box.querySelectorAll("input").forEach(cb => { cb.onchange = () => toggleBenchmark(cb.dataset.bench, cb.checked); });
+  box.querySelectorAll("[data-t]").forEach(b => { b.onclick = () => _benchPoserTitres(_benchTitres().filter((_, i) => i !== +b.dataset.t)); });
+  document.getElementById("perf-bench-plus").hidden = _benchTitres().length >= BENCH_COULEURS_TITRES.length;
+}
+function _benchPoserTitres(l) {
+  S.uiPrefs = S.uiPrefs || {};
+  S.uiPrefs.benchTitres = l;
+  _benchDessinerCases();
+  drawPerfChart();
+  _enregistrerUiPrefs();
+}
+function benchOuvrirChamp(ouvrir) {
+  const box = document.getElementById("perf-bench-champ"), plus = document.getElementById("perf-bench-plus");
+  const oui = ouvrir === undefined ? box.hidden : ouvrir;
+  box.hidden = !oui;
+  plus.setAttribute("aria-expanded", String(oui));
+  if (!oui) { box.innerHTML = ""; return; }
+  rtChamp(box, { placeholder: "Comparer à… un nom suffit (Airbus, or, Nasdaq…)", choisir: async t => {
+    benchOuvrirChamp(false);
+    const l = _benchTitres();
+    if (l.some(x => x.s === t.s)) { showToastModern("Déjà comparé", "warn"); return; }
+    const coul = BENCH_COULEURS_TITRES.findIndex((_, i) => !l.some(x => x.coul === i));
+    const h = await _loadBenchHistory({ cle: "t:" + t.s, ticker: t.s, dividendes: true });
+    if (!h) { showToastModern("Pas d'historique pour ce titre", "warn"); return; }
+    _benchPoserTitres(_benchTitres().concat({ s: t.s, n: t.n, coul }));
+  } }).focus();
+}
+
+async function _loadBenchHistory(b) {
+  const bench = b.cle, ticker = b.ticker;
   /* Le PEA et chaque CTO ne commencent pas le même jour : un historique chargé
      pour un compte ne sert à un autre que s'il remonte jusqu'à son premier
      ordre (même règle que le cache du serveur). Jusqu'à la 4.4.2, un indice
@@ -465,10 +518,9 @@ async function _loadBenchHistory(bench) {
   const depuis = _perfDepuisParam();   // "&since=AAAA-MM-JJ", "" = aucun ordre
   const deja   = _benchHistory[bench];
   if (deja && (!deja.depuis || !depuis || deja.depuis <= depuis)) return deja;
-  const ticker = BENCH_TICKERS[bench];
   if (!ticker) return null;
   try {
-    const url = LOCAL_HIST_URL + "?tickers=" + encodeURIComponent(ticker) + depuis;
+    const url = LOCAL_HIST_URL + "?tickers=" + encodeURIComponent(ticker) + depuis + (b.dividendes ? "&dividendes=1" : "");
     const r   = await fetch(url, {cache: "no-store"});
     if (!r.ok) return null;
     const data = await r.json();
@@ -510,20 +562,8 @@ function _benchPriceAt(benchHistory, dateIso) {
    Resultat : la courbe benchmark part exactement de la valeur du portefeuille
    au debut de la plage (YTD ou MAX), pas en accumulant depuis le big bang. */
 function _buildBenchSeries(benchHistory, dates, transactions, syntheticStart) {
-  const depots = (S.depots || []).filter(d => d.date && (d.amount || 0) !== 0);
-  let events = depots.length
-    ? depots.map(d => ({
-        date:   normDate(d.date),
-        amount: Math.abs(d.amount),
-        type:   d.amount > 0 ? "Achat" : "Vente"   // retrait = vente de l'indice
-      }))
-    : (transactions || [])
-    .filter(t => (t.type === "Achat" || t.type === "Vente") && t.date && t.qty > 0 && t.cours > 0)
-    .map(t => ({
-      date:   normDate(t.date),
-      amount: t.qty * t.cours,        // strict apples-to-apples (frais exclus)
-      type:   t.type
-    }));
+  let events = _fluxCompte(transactions).map(f => ({
+    date: f.date, amount: Math.abs(f.amount), type: f.amount > 0 ? "Achat" : "Vente" }));   // retrait = vente de l'indice
 
   if (syntheticStart && syntheticStart.amount > 0) {
     // On garde uniquement les transactions APRES la date synthetique
@@ -554,14 +594,25 @@ function _buildBenchSeries(benchHistory, dates, transactions, syntheticStart) {
   return result;
 }
 
+/** L'argent entré (+) et sorti (-) du compte affiché : ses versements, sinon
+    ses achats et ventes. Lu aussi par le comparateur (« Mon PEA »). */
+function _fluxCompte(transactions) {
+  const depots = (S.depots || []).filter(d => d.date && (d.amount || 0) !== 0);
+  if (depots.length) return depots.map(d => ({ date: normDate(d.date), amount: d.amount }));
+  return (transactions || [])
+    .filter(t => (t.type === "Achat" || t.type === "Vente") && t.date && t.qty > 0 && t.cours > 0)
+    // strict apples-to-apples (frais exclus)
+    .map(t => ({ date: normDate(t.date), amount: t.qty * t.cours * (t.type === "Achat" ? 1 : -1) }));
+}
+
 let _benchUiReady = false;
 async function _initBenchmarkUi() {
   if (_benchUiReady) {
     // Autre compte affiché : ses indices cochés remontent-ils assez loin ?
-    const coches = Object.keys(_benchEnabled).filter(b => _benchEnabled[b]);
-    const avant  = coches.map(b => _benchHistory[b]);
+    const coches = _benchActifs();
+    const avant  = coches.map(b => _benchHistory[b.cle]);
     await Promise.all(coches.map(_loadBenchHistory));
-    if (_ch.perf && coches.some((b, i) => _benchHistory[b] !== avant[i])) drawPerfChart();
+    if (_ch.perf && coches.some((b, i) => _benchHistory[b.cle] !== avant[i])) drawPerfChart();
     return;
   }
   // Restaure depuis prefs si dispo
@@ -575,25 +626,19 @@ async function _initBenchmarkUi() {
       });
     }
   } catch(e) {}
-  // Branche les checkboxes : etat + onchange
-  document.querySelectorAll('#perf-bench-toggles input[type="checkbox"]').forEach(cb => {
-    const bench = cb.dataset.bench;
-    if (!bench) return;
-    cb.checked = !!_benchEnabled[bench];
-    cb.onchange = () => toggleBenchmark(bench, cb.checked);
-  });
+  _benchDessinerCases();
   // Pre-charge les benchmarks deja actifs (sinon le 1er affichage est vide).
   // renderPerf() n'attend pas ce chargement : la courbe peut etre dessinee
   // avant qu'il finisse, et les comparaisons arrivees apres restaient
   // absentes jusqu'a un decochage (vu le 03/10/2026 : CAC 40 seul sur trois).
-  await Promise.all(Object.keys(_benchEnabled).filter(b => _benchEnabled[b]).map(_loadBenchHistory));
+  await Promise.all(_benchActifs().map(_loadBenchHistory));
   _benchUiReady = true;
   if (_ch.perf) drawPerfChart();
 }
 
 async function toggleBenchmark(bench, enabled) {
   _benchEnabled[bench] = enabled;
-  if (enabled) await _loadBenchHistory(bench);
+  if (enabled) await _loadBenchHistory({ cle: bench, ticker: BENCH_TICKERS[bench] });
   drawPerfChart();
   // Rangé avec les autres réglages (S.uiPrefs), comme « Effacer » : avant, une
   // relecture puis réécriture de tout pea_data.json, hors du gel des
@@ -621,10 +666,11 @@ function setPerfRange(range) {
 
 /* Reset Performance : enleve les benchmarks coches + remet plage MAX */
 async function resetPerf() {
-  if (!(await confirmer("Réinitialiser le graphique Performance ?", { texte: "Les indices de comparaison et la plage reviennent au réglage de départ.", ok: "Réinitialiser" }))) return;
+  if (!(await confirmer("Réinitialiser le graphique Performance ?", { texte: "Les comparaisons et la plage reviennent au réglage de départ.", ok: "Réinitialiser" }))) return;
   _benchEnabled = {cac40: false, sp500: false, world: false};
-  document.querySelectorAll('#perf-bench-toggles input[type="checkbox"]').forEach(cb => cb.checked = false);
   S.uiPrefs = S.uiPrefs || {};
+  S.uiPrefs.benchTitres = [];
+  _benchDessinerCases();
   S.uiPrefs.benchEnabled = {..._benchEnabled};
   S.uiPrefs.perfRange = "MAX";
   if (window.pywebview && window.pywebview.api && window.pywebview.api.save_ui_prefs) {
@@ -878,11 +924,10 @@ function drawPerfChart() {
           order:            1
         },
         ...(function(){
-          /* Datasets benchmarks (CAC 40, S&P 500, World) si actives */
+          /* Datasets benchmarks (CAC 40, S&P 500, World, titres ajoutés) si actifs */
           const out = [];
-          Object.keys(_benchEnabled).forEach(bench => {
-            if (!_benchEnabled[bench]) return;
-            const hist = _benchHistory[bench];
+          _benchActifs().forEach(bench => {
+            const hist = _benchHistory[bench.cle];
             if (!hist) return;
             // syntheticStart : "achat" virtuel d'un portefeuille de meme valeur au
             // 1er jour visible (sinon en YTD le benchmark demarre trop haut car il
@@ -892,9 +937,9 @@ function drawPerfChart() {
               : null;
             const benchVals = _buildBenchSeries(hist, dates, S.transactions || [], synStart);
             out.push({
-              label:            BENCH_NAMES[bench],
+              label:            bench.nom,
               data:             benchVals,
-              borderColor:      BENCH_COLORS[bench],
+              borderColor:      bench.couleur,
               backgroundColor:  "transparent",
               fill:             false,
               tension:          0.15,
@@ -936,6 +981,7 @@ function drawPerfChart() {
               if (ctx.datasetIndex === 0) {
                 return (_estCto() ? " Investi net : " : " Versements : ") + v.toLocaleString("fr-FR", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " \u20AC";
               }
+              if (ctx.datasetIndex > 1) return " " + ctx.dataset.label + " : " + v.toLocaleString("fr-FR", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " \u20AC";
               /* Dataset 1 = valeur portfolio */
               const dep   = depVals[idx] || 0;
               const delta = v - dep;
@@ -1024,6 +1070,7 @@ function dashRenderRep() {
     la courbe du Carnet quand le thème ou la couleur d'accent change. */
 function carnetRedrawCharts() {
   if (_ch.perf && typeof drawPerfChart === "function") drawPerfChart();
+  if (typeof smRedessiner === "function") smRedessiner();
 }
 new MutationObserver(() => {
   clearTimeout(carnetRedrawCharts._t);

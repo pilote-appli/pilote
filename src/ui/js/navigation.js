@@ -36,6 +36,12 @@ const NAV_SECTIONS = [
     { id: "crypto-pos",  label: "Positions"      },
     { id: "crypto-tx",   label: "Transactions"   },
   ]},
+  // Simulateurs (4.4.94) : un onglet du PEA jusqu'à la 4.4.1, de Patrimoine
+  // jusqu'à la 4.4.93 ; « sim » garde son id, il est dans les réglages
+  { id: "sec-simu", label: "Simulateurs", children: [
+    { id: "sim",     label: "Mon projet" },
+    { id: "sim-cmp", label: "Comparer"   },
+  ]},
   { id: "sec-comptes", label: "Mes comptes", children: [
     { id: "fin-month", label: "Mois"   },
     { id: "fin-year",  label: "Année"  },
@@ -56,8 +62,6 @@ const NAV_SECTIONS = [
   { id: "sec-patri", label: "Patrimoine", children: [
     { id: "pa-vue",     label: "Vue d'ensemble" },
     { id: "pa-comptes", label: "Comptes"        },
-    // Dans le PEA jusqu'à la 4.4.1 : ils ne dépendent d'aucun compte
-    { id: "sim",        label: "Simulateurs"    },
   ]},
   { id: "sec-sante", label: "Santé", children: [
     { id: "sa-suivi",   label: "Suivi"     },
@@ -121,9 +125,6 @@ const CARD_ITEMS = [
   { id: "card-dep",              label: "Dépôts · Tableau" },
   { id: "card-pac",              label: "Stratégie · Prochain achat" },
   { id: "card-strat",            label: "Stratégie · Règles" },
-  { id: "card-sim-dca",          label: "Simulateurs · Projection versements" },
-  { id: "card-sim-goal",         label: "Simulateurs · Objectifs" },
-  { id: "card-sim-cmp",          label: "Simulateurs · Comparateur d'actifs" },
   // ── Mes comptes (finances perso) ──
   { id: "card-fin-pending",      label: "Mes comptes · Récurrents à valider" },
   { id: "card-fin-kpis",         label: "Mes comptes · Indicateurs du mois" },
@@ -157,7 +158,7 @@ function _updateCrumb(id) {
    Un CTO absent de cet ordre (tout juste créé) se range après le dernier CTO ;
    le premier CTO prend la place de la section CTO qui l'attendait, et celle-ci
    revient à la place du dernier CTO supprimé. */
-const NAV_ORDRE_DEFAUT = ["sec-pea", "sec-cto", "sec-crypto", "sec-actus", "@perso",
+const NAV_ORDRE_DEFAUT = ["sec-pea", "sec-cto", "sec-crypto", "sec-simu", "sec-actus", "@perso",
                           "sec-agenda", "sec-taches", "sec-comptes", "sec-pret", "sec-sport", "sec-patri", "sec-sante", "sec-garmin"];
 
 /* Les blocs de la barre : {cle, sec, label, enfants: [{id, base, label}]} */
@@ -290,6 +291,7 @@ function _injectTitlebar() {
 // par l'assistant des premiers pas et Paramètres → Modules
 const NAV_ICONS = {
   "sec-pea": "chart-line-up", "sec-cto": "briefcase", "sec-crypto": "currency-btc",
+  "sec-simu": "calculator",
   "sec-comptes": "wallet", "sec-pret": "hand-coins",
   "sec-sport": "person-simple-run", "sec-patri": "bank", "sec-sante": "heartbeat",
   "sec-actus": "newspaper", "sec-agenda": "calendar-blank", "sec-garmin": "watch",

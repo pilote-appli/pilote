@@ -104,6 +104,7 @@ function _appReady() {
     try { if (typeof _checkPinLock === "function") await _checkPinLock(); } catch(e) {}
     renderAll();
     try { _renderBandeauExemple(); } catch(e) {}
+    try { smSectionAPart(); } catch(e) { console.warn("[simulateurs]", e); }
     try { _modulesProposes(); } catch(e) {}   // retient S.uiPrefs.pretConnu
     if (typeof installShellEnhancements === "function") installShellEnhancements();
     // Premier lancement : l'assistant des premiers pas ; sinon, juste après
