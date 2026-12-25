@@ -2,6 +2,22 @@
   "_lisez_moi": "Une fiche par version, la plus récente en tête. Elle s'affiche avant l'installation (lue sur GitHub au tag de la version), une fois après, puis dans Paramètres → Mises à jour. Écrite pour l'utilisateur : ce qui change pour lui, pas pour le code. Clés : version, date (AAAA-MM-JJ), titre, nouveau, ameliore, corrige (listes, chacune facultative). Gras : ce qui précède « : » en tête de ligne l'est tout seul ; **texte** met autre chose en gras, mais seulement à partir de la fiche de la 4.4.54 (une 4.4.52 afficherait les étoiles dans « Mise à jour disponible »).",
   "versions": [
     {
+      "version": "4.4.95",
+      "date": "2026-12-25",
+      "titre": "Vois où va ton argent",
+      "nouveau": [
+        "Mes comptes › Analyse : un schéma montre tes revenus partir vers ton épargne et tes dépenses. Plus un trait est large, plus la somme est grosse, et un clic sur une catégorie ouvre son détail. Sur un mois, trois mois ou un an.",
+        "Ce qui a changé : tes dépenses comparées à ta moyenne des six mois d'avant, au même jour du mois.",
+        "Et si tu dépensais un peu moins : choisis une dépense à réduire, et vois ce que donnerait cette somme placée pendant 5, 10 ou 20 ans.",
+        "Taux d'épargne : coche dans Analyse les catégories qui sont de l'épargne (versements sur ton PEA, ton livret…).",
+        "Accueil : une tuile à ajouter, Où va ton argent."
+      ],
+      "ameliore": [
+        "Mois et Année : une catégorie cochée comme épargne ne compte plus dans tes dépenses, elle s'affiche à part. Le solde ne change pas, et rien ne bouge tant que tu n'as rien coché.",
+        "Abonnements repérés : un versement régulier vers ton épargne n'est plus pris pour un abonnement."
+      ]
+    },
+    {
       "version": "4.4.94",
       "date": "2026-12-23",
       "titre": "Des simulateurs tout neufs",

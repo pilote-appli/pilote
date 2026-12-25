@@ -98,7 +98,9 @@ const PILOU_VISITE = {
     { tab: "fin-month", c: "#card-fin-chart-pie", t: "Ses dépenses du mois",
       x: "Chaque dépense et chaque revenu dans sa catégorie, avec les prélèvements qui reviennent tous les mois." },
     { tab: "fin-year", c: "#card-fin-year-chart", h: "pensif", t: "Son année",
-      x: "Le récap des douze mois&nbsp;: où passe l'argent, et ce qui reste chaque mois." },
+      x: "Le récap des douze mois&nbsp;: revenus, dépenses, et ce qui reste chaque mois." },
+    { tab: "fin-analyse", c: "#card-fin-an-flux", h: "joyeux", t: "Où va son argent",
+      x: "Plus un trait est large, plus la somme est grosse. Un clic sur une catégorie montre son détail." },
   ],
   "sec-pret": [
     { tab: "pr-overview", t: "Son prêt",

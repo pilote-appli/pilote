@@ -3233,3 +3233,57 @@ button.sim-puce:hover { background: var(--hover); }
 .bench-cases label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; font-weight: 600; }
 .bench-cases .sim-puce { min-height: 26px; padding: 2px 10px; font-size: 11.5px; }
 .bench-champ { flex-basis: 100%; }
+
+/* ── Mes comptes › Analyse (js/comptes-analyse.js, 4.4.95) ── */
+.fa-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+html.verre .fin-header.fa-tete { display: flex; }
+#fa-phrase { font-size: 19px; line-height: 1.5; font-weight: 500; letter-spacing: -.01em; max-width: 64ch; text-wrap: pretty; }
+#fa-phrase b { font-weight: 700; white-space: nowrap; }
+#fa-taux { display: flex; gap: 32px; margin: 14px 0 6px; flex-wrap: wrap; }
+#fa-taux div { display: flex; flex-direction: column; }
+#fa-taux span { font-size: 12.5px; color: var(--txt2); }
+#fa-taux strong { font-family: var(--serif); font-size: 26px; font-weight: 600; letter-spacing: -.025em; line-height: 1.25; }
+#fa-flux { position: relative; margin-top: 14px; }
+#fa-flux svg { display: block; width: 100%; overflow: visible; }
+#fa-flux path { transition: opacity .18s; }
+#fa-flux.survol path:not(.vu) { opacity: .35; }
+.fa-n { position: absolute; transform: translateY(-50%); display: flex; align-items: center; gap: 7px; max-width: 260px; height: 30px; padding: 0 8px; border: 0; background: none; color: var(--txt); font: inherit; font-size: 13px; white-space: nowrap; border-radius: 10px; text-align: left; }
+.fa-n-nom { overflow: hidden; text-overflow: ellipsis; }
+.fa-n b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.fa-n em { font-style: normal; color: var(--txt2); font-size: 12px; }
+button.fa-n { cursor: pointer; }
+button.fa-n:hover, button.fa-n[aria-expanded=true] { background: var(--verre-fort); box-shadow: var(--verre-lum), 0 1px 4px rgba(0,0,0, .1); }
+button.fa-n:focus-visible { outline: 2px solid var(--accent); }
+.fa-n .ph { color: var(--txt2); font-size: 12px; }
+.fa-pied { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; font-size: 12.5px; color: var(--txt2); }
+.fa-pied span:first-child { flex: 1; min-width: 220px; }
+.fa-duo { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem; align-items: start; }
+.fa-l { display: grid; grid-template-columns: minmax(0, 1fr) 78px 118px; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--brd); font-size: 13.5px; }
+.fa-l:last-child { border-bottom: 0; }
+.fa-l>span:nth-child(n+2) { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.fa-l small { display: block; color: var(--txt2); font-size: 12px; }
+.fa-l>.c-r, .fa-l>.c-g { font-weight: 600; }
+.fa-l-reste { color: var(--txt2); }
+.fa-pt { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--brd); font-size: 13.5px; line-height: 1.5; }
+.fa-pt:last-child { border-bottom: 0; }
+.fa-pt .ph { font-size: 19px; color: var(--accent-text); line-height: 1.2; }
+.fa-si { display: grid; grid-template-columns: minmax(260px, 2fr) 3fr; gap: 32px; align-items: center; }
+.fa-si label, .fa-lbl { display: block; font-size: 13px; color: var(--txt2); margin-bottom: 6px; }
+.fa-si select { width: 100%; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--brd2); background: var(--bg2); color: var(--txt); font: inherit; margin-bottom: 16px; }
+.fa-si input[type=range] { width: 100%; accent-color: var(--accent); margin-bottom: 16px; }
+.fa-gros { font-family: var(--serif); font-size: 38px; font-weight: 650; letter-spacing: -.03em; line-height: 1.15; }
+.fa-si label b { color: var(--txt); }
+.fa-si .fa-lbl { font-size: 13px; }
+.fa-si .fa-tx-l { margin: 16px 0 0; }
+.fa-tx-l input { width: 64px; }
+#fa-periode { min-width: 210px; }
+#fa-plein[hidden], #fa-duo[hidden], #card-fin-an-si[hidden] { display: none; }
+.fa-si svg { display: block; width: 100%; margin-top: 12px; overflow: visible; }
+.fa-choix-l { max-height: 46vh; overflow: auto; }
+.fa-modal { max-width: 460px; }
+.fa-note { color: var(--txt2); font-size: 12.5px; margin-bottom: 4px; }
+.fa-choix { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--brd); cursor: pointer; font-size: 14px; }
+.fa-choix input { accent-color: var(--accent); width: 16px; height: 16px; }
+.fa-mini { display: block; width: 100%; margin-top: 4px; }
+@media (max-width: 980px) { .fa-duo, .fa-si { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { #fa-flux path { transition: none; } }

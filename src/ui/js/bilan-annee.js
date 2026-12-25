@@ -185,7 +185,7 @@ async function anCalculer(an) {
     }
   } catch (e) { console.warn("[bilan annuel] CTO", e); }
 
-  // Mes comptes : solde de l'année, mois « dans le vert » (revenus ≥ dépenses),
+  // Mes comptes : revenus moins dépenses de l'année (l'épargne n'est pas une dépense), mois « dans le vert » (revenus ≥ dépenses),
   // meilleur mois, catégorie qui a le plus baissé sur l'an dernier
   if (vis.has("sec-comptes") && typeof F !== "undefined" && F && F.transactions) {
     const t = finComputeYearTotals(an);
@@ -203,7 +203,7 @@ async function anCalculer(an) {
       }
       const parMois = t.monthly.map(m => (m.income || m.expense) ? m.income - m.expense : null);
       const bm = parMois.reduce((b, v, i) => (v != null && v > 0 && (b < 0 || v > parMois[b]) ? i : b), -1);
-      res.budget = { vert: vert.filter(v => v).length, suivis: suivis.length, mois: vert, net: t.net, parMois,
+      res.budget = { vert: vert.filter(v => v).length, suivis: suivis.length, mois: vert, net: t.income - t.expense, parMois,
                      meilleur: bm >= 0 ? { mois: anMoisNom(bm), eur: parMois[bm] } : null,
                      eco: eco ? { nom: eco.nom, pct: eco.r * 100 } : null };
     }

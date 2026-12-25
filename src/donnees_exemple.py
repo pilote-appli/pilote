@@ -21,6 +21,7 @@ import os
 import sys
 
 import donnees
+import finances as module_finances
 
 AUJ = dt.date.today()
 
@@ -93,7 +94,7 @@ def pea():
     # Sans « ga-cycle » (Arthur, 23/12/2026) : la tuile Cycle n'a pas sa place chez Brice
     tuiles = ["mo-derniere", "co-forme", "ga-sommeil", "ga-forme", "ga-pas", "ga-intensite", "ga-record", "ga-records", "tc-retard", "bilan","crypto:c2", "crypto-pv:c2", "crypto-courbe:c2", "pea", "cto-perf:c1", "bourse-perf", "marches", "ag-jour", "ag-semaine", "ag-notes", "pense-bete", "pa-repartition", "pa-objectif", "pea-div",
               "sport-annee", "poids", "bourse-totale", "pea-5ans", "pea-plafond", "sport-semaine",
-              "fin-solde", "sante-ajout", "sport-ajout", "pret-mensualite", "pea-wish", "pa-an",
+              "fin-analyse", "fin-solde", "sante-ajout", "sport-ajout", "pret-mensualite", "pea-wish", "pa-an",
               "sport-derniere", "sport-km", "pret-gains", "fin-revenu", "depense", "pea-div-next",
               "pea-versement", "pea-frais", "sante-rappel", "sport", "sport-goal", "sante-goal",
               "patrimoine", "cto:c1", "pea-valeur", "prochain-achat", "pret", "actus", "patri-rappel", "usb"]
@@ -198,22 +199,40 @@ def cto():
 # ── Mes comptes ────────────────────────────────────────────────────────────
 
 def finances():
-    # Catégories et sources par défaut du module (complétées au chargement) :
-    # 1 Alimentation, 2 Logement, 3 Transports, 5 Loisirs, 11 Salaire
-    modeles = [(1, 1, "Courses", 46.80, "expense", 1), (2, 1, "Loyer", 420, "expense", 2),
-               (3, 1, "Carburant", 38.50, "expense", 4), (1, 2, "Restaurant", 24.00, "expense", 9),
-               (5, 1, "Cinéma", 11.50, "expense", 12), (1, 1, "Courses", 52.30, "expense", 15),
-               (11, 1, "Job étudiant", 640, "income", 1), (1, 1, "Courses", 31.90, "expense", 22)]
+    """Huit mois : de quoi comparer le mois en cours aux six d'avant (onglet Analyse)."""
+    # Catégories par défaut du module, plus « Épargne », cochée comme épargne :
+    # 1 Alimentation, 2 Logement, 3 Transports, 4 Santé, 5 Loisirs, 6 Abonnements,
+    # 7 Shopping, 9 Cadeaux & dons, 11 Salaire, 14 Cadeaux reçus, 15 Autres revenus
+    categories = module_finances.default_data()["categories"] + [
+        {"id": 16, "name": "Épargne", "icon": "🌱", "type": "expense", "color": "#0d9488", "epargne": True,
+         "subs": [{"id": 1, "name": "PEA", "icon": "📈"}, {"id": 2, "name": "Livret A", "icon": "🐷"}]}]
+    ecarts = [0, 7, -5, 3, 9, -8, 4, -3]   # les courses ne coûtent pas pareil chaque mois
     txs = []
-    for n in (-1, 0):
+    for n in range(-7, 1):
+        e, dernier = ecarts[-n], n == 0
+        modeles = [(1, 1, "Courses", 46.80 + e, "expense", 1), (2, 1, "Loyer", 420, "expense", 2),
+                   (3, 1, "Carburant", 38.50 + e, "expense", 4), (1, 2, "Restaurant", 24.00, "expense", 9),
+                   (5, 4, "Cinéma", 11.50, "expense", 12), (1, 1, "Courses", 52.30 - e, "expense", 15),
+                   (11, 1, "Job étudiant", 640, "income", 1), (1, 1, "Courses", 31.90, "expense", 22),
+                   (15, 1, "APL", 210, "income", 5), (14, 1, "Parents", 150, "income", 3),
+                   (2, 2, "Électricité", 24.00 + e, "expense", 6), (2, 3, "Internet", 19.99, "expense", 8),
+                   (6, 1, "Spotify étudiant", 6.06, "expense", 7), (6, 2, "Forfait mobile", 11.99, "expense", 7),
+                   (6, 4, "Salle de sport", 19.99, "expense", 7), (3, 2, "Bus", 18.00, "expense", 10),
+                   (1, 3, "Livraison", 14.90, "expense", 20), (16, 1, "Versement PEA", 50, "expense", 5)]
+        if n % 2 == 0:
+            modeles.append((16, 2, "Virement Livret A", 30, "expense", 5))
+        if n % 3 == 1:
+            modeles.append((7, 1, "Vêtements", 35, "expense", 17))
+        if dernier:
+            modeles += [(1, 2, "Restaurant", 41.50, "expense", 18), (9, 1, "Cadeau pour Léa", 32, "expense", 11)]
         for cat, sub, lib, montant, typ, j in modeles:
             d = mois(n, j)
             if passe(d):
-                txs.append({"id": len(txs) + 1, "date": d, "amount": montant, "label": lib, "type": typ,
+                txs.append({"id": len(txs) + 1, "date": d, "amount": round(montant, 2), "label": lib, "type": typ,
                             "categoryId": cat, "subcategoryId": sub, "sourceId": 1, "note": "",
                             "createdAt": d + "T12:00:00.000Z"})
-    return {"_meta": dict(META, schema="finances.v1"), "transactions": txs, "recurrences": [],
-            "_nid": {"tx": len(txs) + 1, "cat": 16, "sub": 100, "src": 8, "rec": 1}}
+    return {"_meta": dict(META, schema="finances.v1"), "categories": categories, "transactions": txs, "recurrences": [],
+            "_nid": {"tx": len(txs) + 1, "cat": 17, "sub": 100, "src": 8, "rec": 1}}
 
 
 # ── Sports ─────────────────────────────────────────────────────────────────

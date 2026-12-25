@@ -208,6 +208,38 @@ de règles : on **Suit** ou on répond **Pas un abonnement**, une fois pour tout
   vue depuis septembre et des achats à jours différents écartés ; hausse
   10,99 → 11,99 signalée dès le suivi ; aucune opération créée.
 
+## Analyse (4.4.95, demandé par Arthur le 25/12/2026)
+
+« Comme sur Finary quand ils analysent un budget », en mieux. Maquette validée
+telle quelle. Onglet `fin-analyse`, `js/comptes-analyse.js`, préfixe `fa*`.
+
+* **Épargne** : une catégorie de dépense porte `epargne: true` quand l'utilisateur
+  l'a cochée (`faChoisirEpargne`, bouton sous le schéma, qui propose aussi de créer
+  « Épargne »). Choix d'Arthur contre la reprise automatique des versements du PEA
+  et des CTO (un versement aussi noté ici aurait compté deux fois). **Rien n'est
+  coché d'office** : sans coche, tous les chiffres sont ceux d'avant.
+* **Une seule définition partout** (`finEstEpargne`) : `finComputeMonthTotals` et
+  `finComputeYearTotals` rendent `expense` sans l'épargne, `epargne` à part, et `net`
+  = revenus − dépenses − épargne (donc le solde n'a pas changé). Même tri dans le
+  camembert, le top 5, le bilan de la semaine et celui de l'année (où l'année est
+  « dans le vert » si les revenus couvrent les dépenses, épargne non comptée).
+  Les versements réguliers cochés ne sont plus proposés comme abonnements.
+* **Schéma** (`faSchema`, SVG fait main, étiquettes en HTML) : revenus, budget, puis
+  épargne, cinq plus grosses dépenses, « Petites dépenses », reste. Un clic ouvre une
+  catégorie. `faRanger` donne à chaque étiquette au moins 34 px : chez Finary, les
+  sous-catégories se chevauchent. Dépenses au-dessus des revenus : « Pris sur tes
+  réserves », à gauche. Trois mois et un an : moyennes par mois, sur les seuls mois
+  où quelque chose est noté.
+* **Ce qui a changé** (`faChangements`) : contre la moyenne des six mois d'avant (trois
+  au moins) ; un mois en cours se compare à des mois arrêtés au même jour. Écarts
+  de moins de 5 € regroupés.
+* **Et si ?** (`faSi`) : sous-catégories d'au moins 10 € par mois sur les trois derniers
+  mois complets, sauf loyer et épargne ; projection par `smProjeter` (Simulateurs).
+  5 % par an au départ, réglable, dit comme une hypothèse. Rien n'est enregistré.
+* **Limite connue** : l'import d'un relevé décoche les virements vers l'épargne (ni
+  dépense ni revenu). Pour les voir ici, il faut les cocher et les ranger dans la
+  catégorie d'épargne au moment de l'import.
+
 ## Captures d'écran de l'appli de la banque (demandé par Arthur le 14/11/2026)
 
 Beaucoup d'utilisateurs n'ont pas le CSV sous la main, mais ont l'appli de leur

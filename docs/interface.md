@@ -46,6 +46,7 @@ par `server.py`. On modifie un fichier, on relance Pilote.
 | `nouveautes.js` | Fiche des nouveautés, nouveaux modules proposés, mise à jour |
 | `comptes.js` | Mes comptes : état, calculs, écrans du mois et de l'année, saisie |
 | `comptes-import.js` | Mes comptes : imports (JSON, CSV, relevé de banque) et abonnements repérés |
+| `comptes-analyse.js` | Mes comptes : onglet Analyse (schéma des flux, écarts, « Et si ? »), choix de l'épargne |
 | `comptes-reglages.js` | Mes comptes : catégories, changements en lot, sources, récurrents, ouverture du module |
 | `sports.js` | Module Sports |
 | `pret.js` | Module Prêt |

@@ -11,25 +11,14 @@
 # Trois captures par job (lot), 45 au plus : chaque lot a ses 50 annotations.
 # Tour complet de l'app : tests/ecrans-tour.txt.
 #
-# 4.4.94 : section Simulateurs (deux onglets), comparaisons des courbes, tuiles ;
-# l'interface decoupee (docs/interface.md) part dans la meme version : un ecran
-# par section. Relance du 23/12 : pas de Mac libre chez GitHub au premier essai.
-home
-sim
-sim 500
-sim-cmp
-sim-cmp 500
-dash
-cto-dash
-pos
-sector
-strat
+# 4.4.95 : onglet Analyse de Mes comptes, l'épargne à part dans Mois et Année,
+# tuile « Où va ton argent », budget de Brice sur huit mois.
+fin-analyse
+fin-analyse 500
+fin-analyse 1100
 fin-month
-pr-overview
-sp-agenda
-pa-vue
-sa-suivi
-ag-cal
-ga-forme
-tc-liste
-js:openSettings('general')
+fin-year
+home
+home 700
+js:faChoisirEpargne()
+js:finOpenCategories()

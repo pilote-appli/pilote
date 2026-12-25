@@ -385,21 +385,29 @@ function finGoCurrentYear() {
 }
 
 // ── Calculs ──
+/** Catégorie de dépense cochée « épargne » (onglet Analyse) : l'argent est mis
+    de côté, il ne compte ni dans les dépenses ni dans leurs catégories. */
+function finEstEpargne(catId) {
+  const c = finCatById(Number(catId));
+  return !!(c && c.epargne && c.type === "expense");
+}
+/* net = ce qui reste : revenus − dépenses − épargne */
 function finComputeMonthTotals(y, m) {
-  let income = 0, expense = 0, incC = 0, expC = 0;
+  let income = 0, expense = 0, epargne = 0, incC = 0, expC = 0;
   for (const tx of F.transactions) {
     if (!finTxIsInMonth(tx, y, m)) continue;
     const v = Number(tx.amount) || 0;
     if (tx.type === "income") { income += v; incC++; }
+    else if (finEstEpargne(tx.categoryId)) epargne += v;
     else                      { expense += v; expC++; }
   }
-  return { income, expense, net: income - expense, incCount: incC, expCount: expC };
+  return { income, expense, epargne, net: income - expense - epargne, incCount: incC, expCount: expC };
 }
 
 // ── Calculs annuels (récap année) ──
 function finComputeYearTotals(year) {
-  let income = 0, expense = 0;
-  const monthly = Array.from({length: 12}, () => ({ income: 0, expense: 0 }));
+  let income = 0, expense = 0, epargne = 0;
+  const monthly = Array.from({length: 12}, () => ({ income: 0, expense: 0, epargne: 0 }));
   const byCatExpense = {};   // categoryId -> sum
   for (const tx of F.transactions) {
     if (!tx.date) continue;
@@ -409,13 +417,16 @@ function finComputeYearTotals(year) {
     if (tx.type === "income") {
       income += v;
       monthly[M - 1].income += v;
+    } else if (finEstEpargne(tx.categoryId)) {
+      epargne += v;
+      monthly[M - 1].epargne += v;
     } else {
       expense += v;
       monthly[M - 1].expense += v;
       if (tx.categoryId) byCatExpense[tx.categoryId] = (byCatExpense[tx.categoryId] || 0) + v;
     }
   }
-  return { income, expense, net: income - expense, monthly, byCatExpense };
+  return { income, expense, epargne, net: income - expense - epargne, monthly, byCatExpense };
 }
 
 // ── Render orchestrator ──
@@ -429,6 +440,7 @@ function finRenderAll() {
   finRenderTxList();
   finRenderCharts();
   finRenderYearRecap();
+  faRender();   // onglet Analyse, s'il est ouvert
 }
 
 function finRenderYearRecap() {
@@ -444,7 +456,7 @@ function finRenderYearRecap() {
 function finRenderYearKpis(t) {
   // Moyenne mensuelle calculée sur les mois "avec activité" pour rester pertinent
   let active = 0;
-  for (const m of t.monthly) if (m.income > 0 || m.expense > 0) active++;
+  for (const m of t.monthly) if (m.income > 0 || m.expense > 0 || m.epargne > 0) active++;
   const avgI = active ? t.income / active : 0;
   const avgE = active ? t.expense / active : 0;
   const avgN = active ? t.net / active : 0;
@@ -457,7 +469,12 @@ function finRenderYearKpis(t) {
   const netEl = document.getElementById("fin-year-kpi-net");
   netEl.textContent = finFmtSigned(t.net);
   netEl.style.color = t.net > 0 ? "var(--g)" : t.net < 0 ? "var(--r)" : "var(--txt2)";
-  document.getElementById("fin-year-kpi-net-sub").textContent = active ? `moy ${finFmtSigned(avgN)} / mois` : "—";
+  document.getElementById("fin-year-kpi-net-sub").textContent = active ? `moy ${finFmtSigned(avgN)} / mois` + (t.epargne ? `, après ${finFmtAbs(t.epargne)} mis de côté` : "") : "—";
+}
+
+/** L'épargne dans les graphiques : la couleur d'accent, comme dans Analyse. */
+function finCouleurEpargne() {
+  return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#c026d3";
 }
 
 function finRenderYearChart(t) {
@@ -475,6 +492,7 @@ function finRenderYearChart(t) {
       datasets: [
         { label: "Revenus",  data: t.monthly.map(m => m.income),  backgroundColor: "#16a34a", borderRadius: 4, maxBarThickness: 28 },
         { label: "Dépenses", data: t.monthly.map(m => m.expense), backgroundColor: "#dc2626", borderRadius: 4, maxBarThickness: 28 },
+        ...(t.epargne ? [{ label: "Épargne", data: t.monthly.map(m => m.epargne), backgroundColor: finCouleurEpargne(), borderRadius: 4, maxBarThickness: 28 }] : []),
       ]
     },
     options: {
@@ -536,7 +554,8 @@ function finRenderKpis() {
   netEl.textContent = finFmtSigned(t.net);
   netEl.style.color = t.net > 0 ? "var(--g)" : t.net < 0 ? "var(--r)" : "var(--txt2)";
   document.getElementById("fin-kpi-net-sub").textContent =
-    t.net > 0 ? "Bénéficiaire" : t.net < 0 ? "Déficitaire" : "Équilibré";
+    (t.net > 0 ? "Bénéficiaire" : t.net < 0 ? "Déficitaire" : "Équilibré")
+    + (t.epargne ? ", après " + finFmtAbs(t.epargne) + " mis de côté" : "");
 }
 
 function finRenderPending() {
@@ -712,7 +731,7 @@ function finRenderCharts() {
     if (tx.type !== "expense") continue;
     if (!finTxIsInMonth(tx, cy, cm)) continue;
     const cat = finCatById(tx.categoryId);
-    if (!cat) continue;
+    if (!cat || finEstEpargne(cat.id)) continue;
     expByCat[cat.id] = (expByCat[cat.id] || 0) + (Number(tx.amount) || 0);
   }
   const ids = finCatsOrdered("expense").map(c => String(c.id)).filter(id => expByCat[id] != null);
@@ -752,10 +771,10 @@ function finRenderCharts() {
   _finCharts.bar = new Chart(barCanvas, {
     type: "bar",
     data: {
-      labels: ["Revenus", "Dépenses", "Solde net"],
+      labels: ["Revenus", "Dépenses", ...(t.epargne ? ["Épargne"] : []), "Solde net"],
       datasets: [{
-        data: [t.income, t.expense, t.net],
-        backgroundColor: ["#16a34a", "#dc2626", t.net >= 0 ? "#16a34a" : "#dc2626"],
+        data: [t.income, t.expense, ...(t.epargne ? [t.epargne] : []), t.net],
+        backgroundColor: ["#16a34a", "#dc2626", ...(t.epargne ? [finCouleurEpargne()] : []), t.net >= 0 ? "#16a34a" : "#dc2626"],
         borderRadius: 6,
         maxBarThickness: 80,
       }]

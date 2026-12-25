@@ -24,7 +24,7 @@ Stack : Python + pywebview (fenêtre native avec UI HTML/CSS/JS ; 4.4.1 sous Win
 6.2.1 sur Mac), PyInstaller pour compiler en .exe et en Pilote.app, Inno Setup pour le
 Setup.exe, GitHub Actions pour build + release.
 
-**Version actuelle : 4.4.94** (la vraie : `APP_VERSION` dans `src/app.py`)
+**Version actuelle : 4.4.95** (la vraie : `APP_VERSION` dans `src/app.py`)
 (l'app s'appelait « Suivi PEA » jusqu'à la 4.1.0, le dossier du dépôt jusqu'à la 4.1.1)
 
 Dépôt : `C:\Users\Arthur\Documents\GitHub\Pilote` — branche `main`, remote
@@ -78,7 +78,7 @@ Pilote/
 │   └── ui/
 │       ├── index.html  # La page (~3 100 lignes) : barres, onglets, fenêtres, puis la liste ordonnée des scripts
 │       ├── css/pilote.css # Tout le style
-│       ├── js/         # Le script, 49 fichiers : socle.js d'abord, un par section, demarrage.js en dernier (docs/interface.md)
+│       ├── js/         # Le script, 50 fichiers : socle.js d'abord, un par section, demarrage.js en dernier (docs/interface.md)
 │       └── vendor/     # Chart.js, polices woff2 (drapeaux compris), icônes Phosphor : servis en local (aucun CDN)
 ├── build/
 │   ├── installer.iss   # Script Inno Setup utilisé par la CI (AppVersion à bumper)
@@ -229,7 +229,7 @@ changes une partie, mets à jour sa fiche plutôt que ce fichier.
 | `docs/accueil.md` | page d'accueil, tuiles du tableau de bord, recherche Ctrl+K, bilan de l'année avec Pilou | `home*`, `dash*`, `DASH_WIDGETS`, `rg*`, `an*` |
 | `docs/parametres.md` | sections de la fenêtre Paramètres | `openSettings`, `setGoSection` |
 | `docs/modules/pea.md` | Expositions, frais des ETF, Prochain achat, simulateur d'ordres, courbe du capital | `expositions.py`, `pac*`, `so*`, `renderPerf` |
-| `docs/modules/comptes.md` | Mes comptes, import des relevés de banque (classement, « À classer ») | `finances.py`, `budget_releves.py`, `budget_marchands.py`, `fin*`, `finReleve*` |
+| `docs/modules/comptes.md` | Mes comptes, import des relevés de banque (classement, « À classer »), Analyse et catégories d'épargne (`finEstEpargne`) | `finances.py`, `budget_releves.py`, `budget_marchands.py`, `fin*`, `finReleve*`, `fa*` |
 | `docs/modules/pret.md` | Prêt (nom libre, « Prêt étudiant » jusqu'à la 4.3.33) : un seul prêt, le prêt générique de la 4.4.17 retiré en 4.4.18, retour du schéma 7 au schéma 6 | `pret.py`, `pr*` |
 | `docs/modules/sports.md` | Sports | `sports.py`, `sp*` |
 | `docs/modules/patrimoine.md` | Patrimoine, biens immobiliers (ligne du bien + ligne de son crédit, 4.4.18) | `patrimoine.py`, `pa*` |
@@ -337,7 +337,7 @@ Paramètres.
 | Agenda          | ag-cal (« Calendrier »), ag-notifs (« Notifications »), ag-connexion (« iCloud ») |
 | Pense-bête (id `sec-taches`, « Tâches » jusqu'à la 4.4.73) | tc-liste (« À faire »), tc-faites (« Faites ») ; même liste que la tuile Pense-bête |
 | Montres (id `sec-garmin`) | ga-forme (« Ma forme »), ga-connexion (« Garmin »), co-connexion (« Coros »), mo-fit (« Fichiers .fit ») |
-| Mes comptes     | fin-month, fin-year                                                |
+| Mes comptes     | fin-month, fin-year, fin-analyse (« Analyse »)                      |
 | Prêt (nom libre) | pr-overview, pr-pea, pr-av, pr-liv, pr-params                     |
 | Sports          | sp-agenda, sp-goals, sp-stats                                      |
 | Patrimoine      | pa-vue, pa-comptes                                                 |
@@ -459,7 +459,7 @@ n'existent plus.
 ## Conventions de code
 
 * L'interface vit dans `src/ui/` : la page dans `index.html`, le style dans
-  `css/pilote.css`, le script dans `js/` (49 fichiers, **ordre de chargement =
+  `css/pilote.css`, le script dans `js/` (50 fichiers, **ordre de chargement =
   ordre des `<script src>`**, noms partagés entre fichiers, `docs/interface.md`). Les
   modules sont des fichiers à part, préfixés (`fin*`, `sp*`, `pr*`, `sa*`, `pa*`, `ac*`,
   `cto*`, `dash*`, `sv*`, `home*`, `ag*`, `ga*`, `tc*` ; `rg*` pour la recherche Ctrl+K, `an*` pour
