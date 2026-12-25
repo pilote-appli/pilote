@@ -3263,7 +3263,7 @@ button.fa-n:focus-visible { outline: 2px solid var(--accent); }
 .fa-l>span:nth-child(n+2) { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
 .fa-l small { display: block; color: var(--txt2); font-size: 12px; }
 .fa-l>.c-r, .fa-l>.c-g { font-weight: 600; }
-.fa-l-reste { color: var(--txt2); }
+.fa-l-reste { grid-template-columns: minmax(0, 1fr) auto; color: var(--txt2); }
 .fa-pt { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--brd); font-size: 13.5px; line-height: 1.5; }
 .fa-pt:last-child { border-bottom: 0; }
 .fa-pt .ph { font-size: 19px; color: var(--accent-text); line-height: 1.2; }

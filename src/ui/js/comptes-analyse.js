@@ -204,7 +204,7 @@ function faChangements(jMax) {
       return `<div class="fa-l"><span><span class="fin-ico">${_finEsc(finCatIcon(o.c))}</span> ${_finEsc(o.c.name)}<small>d'habitude ${faEur(o.b)}</small></span>
         <span>${faEur(o.a)}</span><span class="${plus ? "c-r" : "c-g"}">${faEur(Math.abs(o.a - o.b))} de ${plus ? "plus" : "moins"}</span></div>`;
     }).join("")
-    + (nb ? `<div class="fa-l fa-l-reste"><span>${nb} autre${nb > 1 ? "s" : ""} catégorie${nb > 1 ? "s" : ""}</span><span></span><span>${memes ? "comme d'habitude" : "peu de changement"}</span></div>` : "");
+    + (nb ? `<div class="fa-l fa-l-reste"><span>${nb} autre${nb > 1 ? "s" : ""} catégorie${nb > 1 ? "s" : ""}</span><span>${memes ? "comme d'habitude" : "peu de changement"}</span></div>` : "");
 }
 
 function faRetenir(r, jours) {
