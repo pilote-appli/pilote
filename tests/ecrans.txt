@@ -18,7 +18,4 @@ fin-analyse 500
 fin-analyse 1100
 fin-month
 fin-year
-home
-home 700
-js:faChoisirEpargne()
-js:finOpenCategories()
+home 1650
