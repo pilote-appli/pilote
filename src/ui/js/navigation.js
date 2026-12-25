@@ -45,6 +45,7 @@ const NAV_SECTIONS = [
   { id: "sec-comptes", label: "Mes comptes", children: [
     { id: "fin-month", label: "Mois"   },
     { id: "fin-year",  label: "Année"  },
+    { id: "fin-analyse", label: "Analyse" },
   ]},
   { id: "sec-pret", label: "Prêt", children: [
     { id: "pr-overview", label: "Vue d'ensemble" },
@@ -134,6 +135,10 @@ const CARD_ITEMS = [
   { id: "card-fin-year-kpis",    label: "Mes comptes · Indicateurs de l'année" },
   { id: "card-fin-year-chart",   label: "Mes comptes · Évolution mensuelle" },
   { id: "card-fin-year-top",     label: "Mes comptes · Top dépenses (année)" },
+  { id: "card-fin-an-flux",      label: "Mes comptes · Où va ton argent" },
+  { id: "card-fin-an-change",    label: "Mes comptes · Ce qui a changé" },
+  { id: "card-fin-an-retenir",   label: "Mes comptes · À retenir" },
+  { id: "card-fin-an-si",        label: "Mes comptes · Et si tu dépensais moins" },
 ];
 
 /* Fil d'Ariane de la barre du haut : « Accueil », ou « PEA › Positions ».

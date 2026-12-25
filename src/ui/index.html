@@ -727,6 +727,48 @@
 
 
 </div>
+
+<div class="pane" id="pane-fin-analyse">
+  <div class="fin-header fa-tete">
+    <div class="fin-month-nav">
+      <button class="btn btn-sm btn-ghost" onclick="faBouger(-1)" title="Période précédente" aria-label="Période précédente"><i class="ph ph-caret-left"></i></button>
+      <span class="fin-month-label" id="fa-periode"></span>
+      <button class="btn btn-sm btn-ghost" id="fa-suiv" onclick="faBouger(1)" title="Période suivante" aria-label="Période suivante"><i class="ph ph-caret-right"></i></button>
+    </div>
+    <div class="rng" id="fa-duree" role="group" aria-label="Durée analysée">
+      <button type="button" data-n="1" onclick="faDuree(1)">1 mois</button><button type="button" data-n="3" onclick="faDuree(3)">3 mois</button><button type="button" data-n="12" onclick="faDuree(12)">1 an</button>
+    </div>
+  </div>
+  <div class="card" id="card-fin-an-flux">
+    <div class="card-h"><span class="card-t">Où va ton argent</span></div>
+    <div class="card-b">
+      <div id="fa-vide"></div>
+      <div id="fa-plein">
+      <p class="fa-phrase" id="fa-phrase"></p>
+      <div class="fa-taux" id="fa-taux"></div>
+      <div class="fa-flux" id="fa-flux"></div>
+      <div class="fa-pied"><span id="fa-ep"></span><button class="btn btn-sm btn-ghost" onclick="faChoisirEpargne()"><i class="ph ph-piggy-bank"></i> Choisir ce qui est de l'épargne</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="fa-duo" id="fa-duo">
+    <div class="card" id="card-fin-an-change"><div class="card-h"><span class="card-t">Ce qui a changé</span></div><div class="card-b" id="fa-change"></div></div>
+    <div class="card" id="card-fin-an-retenir"><div class="card-h"><span class="card-t">À retenir</span></div><div class="card-b" id="fa-retenir"></div></div>
+  </div>
+  <div class="card" id="card-fin-an-si">
+    <div class="card-h"><span class="card-t">Et si tu dépensais un peu moins&#8239;?</span></div>
+    <div class="card-b fa-si">
+      <div>
+        <label for="fa-poste">Je réduis</label><select id="fa-poste" onchange="faSi(true)"></select>
+        <label for="fa-montant">de <b id="fa-montant-v"></b> par mois</label><input type="range" id="fa-montant" min="5" step="5" oninput="faSi()">
+        <p class="fa-lbl">et je place cette somme pendant</p>
+        <div class="rng" id="fa-ans"><button type="button" data-n="5" onclick="faAns(5)">5 ans</button><button type="button" data-n="10" onclick="faAns(10)">10 ans</button><button type="button" data-n="20" onclick="faAns(20)">20 ans</button></div>
+        <label for="fa-tx" class="fa-tx-l">à <input id="fa-tx" class="fin-input-sm" type="number" min="0" max="15" step="0.5" value="5" oninput="faTaux(this.value)"> % par an (une hypothèse)</label>
+      </div>
+      <div id="fa-si-res" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
 <!-- ═══════════════════ /MES COMPTES ═══════════════════ -->
 
 
@@ -3079,6 +3121,7 @@
 <script src="/js/nouveautes.js"></script>
 <script src="/js/comptes.js"></script>
 <script src="/js/comptes-import.js"></script>
+<script src="/js/comptes-analyse.js"></script>
 <script src="/js/comptes-reglages.js"></script>
 <script src="/js/sports.js"></script>
 <script src="/js/pret.js"></script>

@@ -17,6 +17,7 @@ cto-dash
 cto-pos
 fin-month
 fin-year
+fin-analyse
 pr-overview
 pr-pea
 pr-av

@@ -325,6 +325,7 @@ jamais un second calcul :
 | Santé | `sante-rappel`, `sante-ajout` | `saMesures`, `saLast` |
 | Prêt | `pret-mensualite`, `pret-gains` | configuration du prêt, `prOverview().benefice_net` |
 | Comptes | `fin-solde`, `fin-revenu` | `finComputeMonthTotals` |
+| Comptes | `fin-analyse` (4.4.95) | `faTuile` : le schéma de l'onglet Analyse en petit, mois en cours (`faSomme`, `faColonnes`) |
 | Comptes | `fin-releve` (4.4.70) | opérations importées à classer (`finAClasser`), date du dernier import ; boutons « Importer un relevé » (`dashImporterReleve`) et « Classer » (`finVoirAClasser`) : `docs/modules/comptes.md` |
 | Comptes | `fin-abos` (25/11/2026) | total par mois des dépenses récurrentes actives (`finAboTotalMois`), et la première chose à regarder (hausse, abonnement plus passé, repérés) ; bouton « Voir » / « À regarder » (`dashVoirAbos`) : `docs/modules/comptes.md`, « Abonnements repérés » |
 | Pense-bête | `pense-bete`, `tc-retard` | tâches du module Pense-bête (`TC`, taches.json) depuis la 4.4.73 ; avant, `S.uiPrefs.penseBete` |
@@ -611,7 +612,8 @@ depuis le 13/11 (ils étaient exclus en 4.4.70).
   avec un objectif de poids** (chemin fait par `saGoalProgress`, poids du début à
   la fin de l'année, date de l'objectif atteint) ; mois de l'année ; récap des
   quatre meilleurs chiffres. **Pas de carte Tâches** ni de taux d'épargne (une
-  dépense peut être un versement sur un CTO : choix d'Arthur). Moins de deux
+  dépense peut être un versement sur un CTO : choix d'Arthur ; depuis la 4.4.95
+  une catégorie cochée comme épargne n'est plus une dépense, ici non plus). Moins de deux
   cartes : « pas encore assez de choses notées ».
 * **Journées du PEA** : rendement de chaque jour sur la courbe du capital,
   versements retirés (`(v1 − v0 − versements) / v0`), un point à plus de 30 %

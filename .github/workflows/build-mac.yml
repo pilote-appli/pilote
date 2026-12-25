@@ -535,3 +535,140 @@ jobs:
             ecrans.log
           if-no-files-found: ignore
 
+  # Icone de Pilote.app a l'accent, comme chez Arthur (macOS 26, ecran « Apps ») :
+  # app rangee dans Applications et gardee dans le Dock, lancee a l'accent par
+  # defaut puis passee au vert, puis fermee, puis remplacee comme par une mise a
+  # jour. Captures du Dock et d'« Apps » (ecrans 81 a 85). Les essais qui ont
+  # mene a appicon._rafraichir_mac : docs/demarrage-et-icone.md.
+  icone-mac:
+    needs: build-mac
+    if: ${{ !cancelled() }}
+    timeout-minutes: 25
+    runs-on: macos-26
+    strategy:
+      matrix:
+        essai: [8]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: App du build
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: pilote-mac
+          path: art
+
+      - name: Icone apres un changement de couleur
+        run: |
+          set +e
+          E=${{ matrix.essai }}
+          APP=/Applications/Pilote.app
+          ditto -x -k art/Pilote-mac.zip /Applications
+          xattr -dr com.apple.quarantine "$APP"
+          python3 tests/donnees_exemple.py "$HOME/Library/Application Support/Pilote/Donnees"
+          defaults write com.apple.dock persistent-apps -array-add "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>file://$APP/</string><key>_CFURLStringType</key><integer>15</integer></dict></dict></dict>"
+          killall Dock; sleep 6
+          B=$(osascript -e 'tell application "Finder" to get bounds of window of desktop' | tr -d ' ')
+          W=$(echo "$B" | cut -d, -f3); H=$(echo "$B" | cut -d, -f4)
+          dock() { screencapture -x -R"0,$((H-140)),$W,140" "ecran-$E$1.png"; }
+          apps() {
+            for i in $(seq 1 90); do mdfind "kMDItemCFBundleIdentifier == 'io.github.arthur-soulard.pilote'" | grep -q . && break; sleep 2; done
+            sleep 5
+            open -a Apps 2>/dev/null || open -a Launchpad
+            sleep 4
+            osascript -e 'tell application "System Events" to keystroke "Pilote"'
+            sleep 4
+            screencapture -x "ecran-$E$1.png"
+            osascript -e 'tell application "System Events" to key code 53'
+            sleep 2
+          }
+          NOM="chemin reel de Pilote : lancement, Enregistrer en vert, fermeture, mise a jour"
+          # 81 : Apps deja ouvert avant (orange du build attendu), comme chez Arthur
+          apps 1
+          # Lancee au fuchsia (accent par defaut), passee au vert comme par le bouton
+          # Enregistrer des Parametres (saveConfig : save_ui_prefs, puis l'icone)
+          PILOTE_ECRANS='home;js:pywebview.api.save_ui_prefs(Object.assign(S.uiPrefs,{accent:"#16a34a"})).then(()=>pywebview.api.set_app_icon_color("#16a34a"))' "$APP/Contents/MacOS/Pilote" > icone.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 120); do grep -q "\[ecran\] fin" icone.log && break; sleep 1; done
+          sleep 8
+          dock 2                                     # 82 : app ouverte apres le changement (vert)
+          kill $PID; sleep 2; kill -9 $PID 2>/dev/null; sleep 5
+          dock 3                                     # 83 : app fermee (vert)
+          sleep 10; apps 4                           # 84 : Apps (vert)
+          # Second lancement sans changement : le Dock ne doit pas redemarrer
+          "$APP/Contents/MacOS/Pilote" > second.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 40); do grep -q "fenetre ouverte" second.log && break; sleep 1; done
+          sleep 5
+          SECOND="$(grep -c 'icone de Pilote.app' second.log) recoloration(s) au second lancement"
+          kill $PID; sleep 2; kill -9 $PID 2>/dev/null; sleep 3
+          # Mise a jour : le paquet est remplace (orange, sans icone posee), la
+          # couleur notee doit revenir au lancement suivant
+          rm -rf "$APP"; ditto -x -k art/Pilote-mac.zip /Applications; xattr -dr com.apple.quarantine "$APP"
+          # (l'app du build a ete lancee une fois par build-mac : elle porte deja
+          # une icone posee, au fuchsia ; une nouvelle version doit la recolorer)
+          plutil -replace CFBundleVersion -string 99.0.0 "$APP/Contents/Info.plist"
+          "$APP/Contents/MacOS/Pilote" > maj.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 40); do grep -q "fenetre ouverte" maj.log && break; sleep 1; done
+          sleep 8
+          kill $PID; sleep 2; kill -9 $PID 2>/dev/null; sleep 5
+          dock 5                                     # 85 : apres la mise a jour, app fermee (vert)
+          FAIT="$SECOND ; apres la mise a jour : $(grep 'appicon' maj.log | tr '\n' ' ') ; accent enregistre : $(grep -o '"accent": *"[^"]*"' "$HOME/Library/Application Support/Pilote/Donnees/users/"*/pea_data.json | head -n 1)"
+          SIGN=$(codesign --verify "$APP" 2>&1 | tr '\n' ' ' | head -c 200)
+          RESTES=$(pgrep -f "Pilote.app/Contents/MacOS/Pilote" | wc -l | tr -d ' ')
+          pkill -9 -f "Pilote.app/Contents/MacOS/Pilote"; sleep 3
+          PILOTE_DIAG=1 "$APP/Contents/MacOS/Pilote" > relance.log 2>&1 &
+          PID=$!
+          UP=KO; for i in $(seq 1 60); do curl -fsS http://127.0.0.1:7438/ping > /dev/null 2>&1 && { UP="$i s"; break; }; sleep 1; done
+          for i in $(seq 1 40); do grep -q "fenetre ouverte" relance.log && break; sleep 1; done
+          RELANCE="$RESTES Pilote restes ouverts avant ; ping $UP ; $(grep -o 'fenetre ouverte ([a-z]*)' relance.log || echo 'pas de fenetre')"
+          kill $PID 2>/dev/null
+          # Taille et qualite : les plus grandes qui tiennent en 45 morceaux
+          for REGLAGE in "1024 40" "900 30" "800 24" "720 18" "600 14" "500 10"; do
+            set -- $REGLAGE
+            TOTAL=0
+            for f in ecran-*.png; do
+              [ -f "$f" ] || continue
+              sips -s format jpeg -s formatOptions $2 -Z $1 "$f" --out "${f%.png}.jpg" > /dev/null
+              T=$(base64 -i "${f%.png}.jpg" | tr -d '\n' | wc -c | tr -d ' ')
+              TOTAL=$((TOTAL + (T + 3799) / 3800))
+            done
+            [ "$TOTAL" -le 45 ] && break
+          done
+          : > icone.lignes
+          for f in ecran-*.jpg; do
+            [ -f "$f" ] || continue
+            K=$(echo "$f" | sed 's/[^0-9]//g' | sed 's/^0*//')
+            base64 -i "$f" | tr -d '\n' | fold -w 3800 > morceaux.txt
+            echo >> morceaux.txt
+            M=$(grep -c . morceaux.txt)
+            i=0
+            while read -r ligne; do
+              [ -n "$ligne" ] || continue
+              i=$((i+1))
+              echo "::notice title=Ecran $K $i/$M::$ligne" >> icone.lignes
+            done < morceaux.txt
+          done
+          echo "::notice title=Journaux::maj : $(grep -vE '^\s*$' maj.log | tail -n 12 | tr '\n' ' ' | head -c 1500) || relance : $(grep -vE '^\s*$' relance.log | grep -iE 'server|instance|port|appicon|erreur|error|Traceback' | tail -n 10 | tr '\n' ' ' | head -c 1200)"
+          echo "::notice title=Icone mac $E::$NOM ; $FAIT ; macOS $(sw_vers -productVersion) ; $TOTAL morceaux ; signature : ${SIGN:-valide} ; relance : $RELANCE ; $(grep -E 'appicon|Traceback|Error' icone.log | tr '\n' ' ' | head -c 600)"
+
+      - name: Icone (1)
+        if: always()
+        run: sed -n '1,9p' icone.lignes 2>/dev/null || true
+      - name: Icone (2)
+        if: always()
+        run: sed -n '10,18p' icone.lignes 2>/dev/null || true
+      - name: Icone (3)
+        if: always()
+        run: sed -n '19,27p' icone.lignes 2>/dev/null || true
+      - name: Icone (4)
+        if: always()
+        run: sed -n '28,36p' icone.lignes 2>/dev/null || true
+      - name: Icone (5)
+        if: always()
+        run: sed -n '37,45p' icone.lignes 2>/dev/null || true
+

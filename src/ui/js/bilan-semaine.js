@@ -109,7 +109,7 @@ async function bilanCalculer(lundi, sansAvenir) {
   // Dépenses : total, revenus, catégories, les plus grosses
   if (vis.has("sec-comptes") && _finBootstrapped && typeof F !== "undefined" && F) {
     const tx = (F.transactions || []).filter(t => t.date >= lundi && t.date <= dim);
-    const dep = tx.filter(t => t.type !== "income");
+    const dep = tx.filter(t => t.type !== "income" && !finEstEpargne(t.categoryId));
     const somme = l => l.reduce((s, t) => s + (Number(t.amount) || 0), 0);
     const parCat = {};
     dep.forEach(t => {
@@ -117,7 +117,7 @@ async function bilanCalculer(lundi, sansAvenir) {
       const x = parCat[k] || (parCat[k] = { nom: c ? c.name : "Sans catégorie", icon: finCatIcon(c), montant: 0 });
       x.montant += Number(t.amount) || 0;
     });
-    b.depenses = { total: somme(dep), revenus: somme(tx.filter(t => t.type === "income")), n: dep.length,
+    b.depenses = { total: somme(dep), revenus: somme(tx.filter(t => t.type === "income")), epargne: somme(tx.filter(t => t.type !== "income" && finEstEpargne(t.categoryId))), n: dep.length,
       parCat: Object.values(parCat).sort((x, y) => y.montant - x.montant),
       grosses: dep.slice().sort((x, y) => (Number(y.amount) || 0) - (Number(x.amount) || 0)).slice(0, 3)
         .map(t => ({ label: t.label || (finCatById(t.categoryId) || {}).name || "Dépense", montant: Number(t.amount) || 0, date: t.date })) };
@@ -245,7 +245,7 @@ function bilanPageHtml(b, tel) {
         <span class="catm">${eur(c.montant)}</span></div>`).join("")}</div>
       <div><h3>Les plus grosses</h3>${b.depenses.grosses.map(t => `<div class="mvl"><span class="mvn">${escHtml(t.label)}<small>${dateCourte(t.date)}</small></span>
         <span class="mvp">${eur(t.montant)}</span></div>`).join("")}
-        ${b.depenses.revenus ? `<p class="note">Revenus de la semaine : ${eur(b.depenses.revenus)}</p>` : ""}</div></div>`
+        ${b.depenses.revenus ? `<p class="note">Revenus de la semaine : ${eur(b.depenses.revenus)}</p>` : ""}${b.depenses.epargne ? `<p class="note">Mis de côté : ${eur(b.depenses.epargne)}</p>` : ""}</div></div>`
       : vide("Aucune dépense saisie cette semaine.");
   }
 

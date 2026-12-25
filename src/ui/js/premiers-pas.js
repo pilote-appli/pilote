@@ -32,9 +32,9 @@ const NAV_MODULES = {
     pas:  "Choisis le compte de départ et ton versement du mois : la courbe et la date de ton objectif suivent.",
     tab: "sim", tuiles: ["sim-projet", "sim-objectif"] },
   "sec-comptes": {
-    desc: "Budget mois par mois, catégories, prélèvements récurrents, récap de l'année.",
+    desc: "Budget mois par mois, catégories, prélèvements récurrents, récap de l'année, et où va ton argent.",
     pas:  "Ajoute les dépenses et les revenus du mois, chacun dans sa catégorie.",
-    tab: "fin-month", tuiles: ["depense", "fin-releve", "fin-abos"] },
+    tab: "fin-month", tuiles: ["depense", "fin-releve", "fin-abos", "fin-analyse"] },
   "sec-pret": {
     desc: "Étudiant ou autre : remboursements, argent placé (PEA, assurance vie, livret A), frais.",
     pas:  "Renseigne le montant, les dates et la mensualité, et donne-lui un nom.",

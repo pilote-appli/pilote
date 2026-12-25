@@ -583,6 +583,7 @@ function finAboCandidats() {
   const groupes = new Map();
   for (const t of F.transactions) {
     if (t.type !== "expense" || !t.date || t.recurrenceId || !(Number(t.amount) > 0)) continue;
+    if (finEstEpargne(t.categoryId)) continue;   // un versement régulier n'est pas un abonnement
     const cle = _finAboCle(t.label);
     if (!cle || ign.has(cle) || pris.has(cle) || ajIdx - _finMoisIdx(t.date) > 13) continue;
     if (!groupes.has(cle)) groupes.set(cle, []);

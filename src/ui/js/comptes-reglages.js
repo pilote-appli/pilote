@@ -36,7 +36,7 @@ function finRenderCatsList() {
         <span class="fin-cat-color-dot" style="background:${c.color || '#a1a1aa'}"></span>
         <span class="fin-ico fin-ico-lg">${_finEsc(finCatIcon(c))}</span>
         <span class="fin-cat-name">${_finEsc(c.name)}</span>
-        <span class="fin-cat-type-pill ${c.type}">${c.type === "income" ? "Revenu" : "Dépense"}</span>
+        <span class="fin-cat-type-pill ${c.type}">${c.type === "income" ? "Revenu" : c.epargne ? "Épargne" : "Dépense"}</span>
         <button class="fin-tx-act-btn" onclick="finChangeCatIcon(${c.id})" title="Changer l'emoji"><i class="ph ph-smiley"></i></button>
         <button class="fin-tx-act-btn" onclick="finRenameCat(${c.id})"  title="Renommer"><i class="ph ph-pencil-simple"></i></button>
         <button class="fin-tx-act-btn" onclick="finChangeColor(${c.id})" title="Changer la couleur"><i class="ph ph-palette"></i></button>
@@ -639,7 +639,7 @@ async function finBootstrap() {
   if (typeof _origGoTab !== "function") return;
   window.goTab = function(n) {
     _origGoTab.call(this, n);
-    if (n === "fin-month" || n === "fin-year") {
+    if (n === "fin-month" || n === "fin-year" || n === "fin-analyse") {
       if (!_finBootstrapped) {
         // Tentative tardive si pywebview est dispo entre temps
         finBootstrap().then(() => { if (F) finRenderAll(); });

@@ -626,11 +626,17 @@ const DASH_WIDGETS = [
       return { lbl: "Solde " + dashDeMois(), val: finFmtSigned(t.net),
                cls: t.net >= 0 ? "c-g" : "c-r",
                sub: !(t.income > 0) ? "aucun revenu saisi ce mois-ci"
+                    : t.epargne ? Math.round(t.epargne / t.income * 100) + " % des revenus mis de côté"   // taux de l'onglet Analyse
                     : t.net >= 0 ? Math.round(t.net / t.income * 100) + " % des revenus mis de côté"
                     : Math.round(t.expense / t.income * 100) + " % des revenus dépensés",
                subHtml: `revenus <b>${finFmtAbs(t.income)}</b> · dépenses <b>${finFmtAbs(t.expense)}</b>`,
                go: "Voir mes comptes" };
     },
+  },
+  {
+    // Le schéma de l'onglet Analyse en petit (faTuile, comptes-analyse.js)
+    id: "fin-analyse", label: "Où va ton argent", module: "Comptes", tab: "fin-analyse",
+    render() { return faTuile(); },
   },
   {
     // Le pendant de « Ajouter une dépense », pour les revenus
