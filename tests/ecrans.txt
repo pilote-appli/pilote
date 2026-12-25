@@ -1,21 +1,4 @@
-# Écrans photographiés par le test Mac (build-mac.yml, job « ecrans-mac »),
-# sur les données d'exemple de tests/donnees_exemple.py.
-#
-# À METTRE À JOUR À CHAQUE FONCTIONNALITÉ : les écrans qu'elle change.
-# Une ligne par capture : l'onglet (id de goTab, sans « pane- »), puis, si
-# besoin, de combien de pixels faire défiler la page. Pour un écran qui n'est
-# pas un onglet : « js:appel » sans espace, par exemple js:openSettings('general') ;
-# « py:notif » envoie une notification du système avant la capture.
-# « plein » suivi d'une espace en tête de ligne : capture de tout l'écran, Dock
-# compris, au lieu de la seule fenêtre.
-# Trois captures par job (lot), 45 au plus : chaque lot a ses 50 annotations.
-# Tour complet de l'app : tests/ecrans-tour.txt.
-#
-# 4.4.95 : onglet Analyse de Mes comptes, l'épargne à part dans Mois et Année,
-# tuile « Où va ton argent », budget de Brice sur huit mois.
+# Captures Mac de l'onglet Analyse et de sa tuile (provisoire, branche mac seulement)
 fin-analyse
-fin-analyse 500
 fin-analyse 1100
-fin-month
-fin-year
-home 1650
+home 2000
