@@ -11,5 +11,5 @@
 # Trois captures par job (lot), 45 au plus : chaque lot a ses 50 annotations.
 # Tour complet de l'app : tests/ecrans-tour.txt.
 #
-# 4.4.96 : texte de Parametres, Mon annee.
+# 4.4.96 : texte de Parametres, Mon annee. (essai 2 : pas de Mac libre au 1er)
 js:openSettings('annee')
