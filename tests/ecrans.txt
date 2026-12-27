@@ -11,11 +11,5 @@
 # Trois captures par job (lot), 45 au plus : chaque lot a ses 50 annotations.
 # Tour complet de l'app : tests/ecrans-tour.txt.
 #
-# 4.4.95 : onglet Analyse de Mes comptes, l'épargne à part dans Mois et Année,
-# tuile « Où va ton argent », budget de Brice sur huit mois.
-fin-analyse
-fin-analyse 500
-fin-analyse 1100
-fin-month
-fin-year
-home 1650
+# 4.4.96 : texte de Parametres, Mon annee.
+js:openSettings('annee')
